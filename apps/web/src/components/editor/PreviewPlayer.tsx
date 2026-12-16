@@ -37,7 +37,7 @@ import {
   type Ref,
 } from "react";
 import { Assemble } from "@engine/Assemble";
-import { rawSceneDurationFrames } from "@engine/duration";
+import { rawSceneDurationFrames, resolveSceneOverlaps } from "@engine/duration";
 import {
   manifestSchema,
   resolveSceneDurationInFrames,
@@ -68,6 +68,7 @@ export type { PlayerRef } from "@remotion/player";
 const encodeSegments = encodeMediaPath;
 
 const FONT_PREFIX = "fonts/";
+const VIDEO_EXT_RE = /\.(mp4|mov|mkv|webm|m4v|avi)$/i;
 
 /**
  * Resolver media cho trình phát: `fonts/…` → font overlay của engine, còn lại
@@ -76,6 +77,7 @@ const FONT_PREFIX = "fonts/";
  * `mediaVersions` (relPath → mtimeMs, từ `preview.mediaVersions`) thêm `?v=` vào
  * URL: scene render lại GHI ĐÈ đúng đường dẫn cũ (renders/<id>.mp4), không có
  * phiên bản thì trình duyệt phát mãi bản trong cache. Thiếu version = không `?v`.
+ * Video dùng `?proxy=1` để backend phục vụ bản proxy 720p (nếu có cho file 4K).
  * Font không bao giờ gắn version (file tĩnh của engine).
  */
 export function projectMediaResolver(
@@ -88,10 +90,14 @@ export function projectMediaResolver(
       return mediaUrl(`remotion-fonts/${encodeSegments(rel.slice(FONT_PREFIX.length))}`);
     }
     const version = mediaVersions?.[rel];
-    const query =
-      typeof version === "number" && Number.isFinite(version)
-        ? `?v=${encodeURIComponent(String(Math.round(version)))}`
-        : "";
+    const params: string[] = [];
+    if (typeof version === "number" && Number.isFinite(version)) {
+      params.push(`v=${encodeURIComponent(String(Math.round(version)))}`);
+    }
+    if (VIDEO_EXT_RE.test(rel)) {
+      params.push("proxy=1");
+    }
+    const query = params.length > 0 ? `?${params.join("&")}` : "";
     return mediaUrl(`${projectBase}/${encodeSegments(rel)}${query}`);
   };
 }
@@ -191,13 +197,14 @@ export function buildPreviewManifest({
     return scene;
   });
 
+  const resolvedOverlaps = resolveSceneOverlaps(
+    scenes.map((s) => sceneFrames(s, project.fps)),
+    scenes.map((s) => s.transitionOverlap),
+  );
   for (let i = 0; i < scenes.length - 1; i += 1) {
     const overlap = scenes[i].transitionOverlap;
     if (typeof overlap !== "number" || overlap <= 0) continue;
-    const cur = sceneFrames(scenes[i], project.fps);
-    const next = sceneFrames(scenes[i + 1], project.fps);
-    if (cur === null || next === null) continue;
-    const limit = Math.max(0, Math.min(cur, next));
+    const limit = resolvedOverlaps[i] ?? 0;
     if (overlap > limit) scenes[i].transitionOverlap = limit;
   }
 
@@ -338,6 +345,8 @@ export interface PreviewPlayerProps {
    * - cha PHẢI có chiều cao xác định. "width": rộng 100%, cao theo tỉ lệ.
    */
   fit?: "contain" | "width";
+  /** Tốc độ phát (J-K-L shuttle). Mặc định 1. */
+  playbackRate?: number;
   className?: string;
 }
 
@@ -349,6 +358,7 @@ export function PreviewPlayer({
   ref,
   controls = true,
   fit = "contain",
+  playbackRate = 1,
   className,
 }: PreviewPlayerProps) {
   const { t, tf } = useT();
@@ -456,6 +466,7 @@ export function PreviewPlayer({
       compositionWidth={width}
       compositionHeight={height}
       fps={fps}
+      playbackRate={playbackRate}
       controls={controls}
       // Số thẻ <audio> dùng chung KHÔNG được đổi sau khi mount (Remotion ném
       // lỗi), mà mỗi sfx là một <Audio> còn gắn tới hết video - giới hạn mặc

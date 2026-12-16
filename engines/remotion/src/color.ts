@@ -110,6 +110,10 @@ export const PRESET_APPROX: Record<string, Partial<GradeAdjustLike>> = {
   moody: { brightness: -0.04, contrast: 1.18, saturation: 0.8, temperature: 6900 },
   pastel: { brightness: 0.05, contrast: 0.92, saturation: 0.85 },
   "den-trang": { contrast: 1.15, saturation: 0 },
+  // 3 look chuẩn HANA Wellness (clean, golden, warm_lift cho cảnh tối)
+  "hana-clean": { brightness: 0.03, contrast: 1.08, saturation: 0.96, gamma: 1.04 },
+  "hana-golden": { brightness: -0.01, contrast: 1.14, saturation: 1.06, gamma: 1.02, temperature: 5600 },
+  "hana-warm-lift": { brightness: 0.07, contrast: 1.1, saturation: 1.05, gamma: 1.08, temperature: 5800 },
 };
 
 // ---------------------------------------------------------------- ColorAdjust → CSS

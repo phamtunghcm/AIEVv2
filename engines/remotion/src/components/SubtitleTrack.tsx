@@ -143,8 +143,12 @@ const Cue: React.FC<{
     extrapolateRight: "clamp",
   });
 
+  const isStickerHana = backdrop === "sticker-hana";
+  const noBox = backdrop === "none" || isStickerHana;
+
   // "none" = KHÔNG có nền: chữ trần trên footage sáng (trời, tường trắng) là
   // mất chữ, nên bù bằng bóng đổ đặc - viền tối bám nét chữ + quầng tối rộng.
+  // "sticker-hana" = chữ vàng đậm (#FF9800) viền trắng mảnh + viền đen bọc ngoài 2 lớp.
   const textShadow =
     backdrop === "none"
       ? [
@@ -152,7 +156,11 @@ const Cue: React.FC<{
           `0 0 ${Math.round(26 * u)}px rgba(0,0,0,0.7)`,
           `0 0 ${Math.round(3 * u)}px rgba(0,0,0,0.95)`,
         ].join(", ")
-      : "none";
+      : isStickerHana
+        ? `0 ${Math.round(4 * u)}px ${Math.round(14 * u)}px rgba(0,0,0,0.55)`
+        : "none";
+
+  const stickerColor = style?.color ?? "#FF9800";
 
   return (
     <AbsoluteFill
@@ -168,42 +176,64 @@ const Cue: React.FC<{
       <div
         {...cueBoxAttrs("subtitle", index)}
         style={{
+          position: "relative",
           transform: `${cueOffsetCss(cue.transform, width, height)}translateY(${y}px) scale(${cueScaleOf(cue.transform)})`,
           // Glass theo brand: viền bằng box-shadow inset, KHÔNG border 1px cứng.
-          // backdrop "none" thì bỏ sạch nền/viền/bóng hộp, chỉ còn chữ + text-shadow.
-          background: backdrop === "none" ? "transparent" : backdropColor,
-          // Blur nhân theo `u` (CaptionTrack để cứng 20px vì chỉ chạy ở u = 1) -
-          // lên 4K u = 2 thì blur 20px trông gần như không mờ.
+          // backdrop "none" / "sticker-hana" bỏ nền hộp.
+          background: noBox ? "transparent" : backdropColor,
           backdropFilter: backdrop === "blur" ? `blur(${Math.round(blurPx * u)}px)` : undefined,
           WebkitBackdropFilter:
             backdrop === "blur" ? `blur(${Math.round(blurPx * u)}px)` : undefined,
           borderRadius: Math.round(28 * u),
-          boxShadow:
-            backdrop === "none"
-              ? "none"
-              : "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 1px rgba(120,200,255,0.14), 0 18px 50px rgba(0,0,0,0.45)",
-          padding:
-            backdrop === "none"
-              ? 0
-              : `${Math.round(30 * u)}px ${Math.round(44 * u)}px ${Math.round(34 * u)}px`,
-          // Dòng chảy chữ bình thường (không flex) - flex bỏ text node khoảng
-          // trắng, đã cho ra chữ dính nhau ("dữ liệuđơn hàng") ở CaptionTrack.
+          boxShadow: noBox
+            ? "none"
+            : "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 1px rgba(120,200,255,0.14), 0 18px 50px rgba(0,0,0,0.45)",
+          padding: noBox
+            ? 0
+            : `${Math.round(30 * u)}px ${Math.round(44 * u)}px ${Math.round(34 * u)}px`,
           display: "block",
-          // Bản dịch đã xuống dòng sẵn bằng "\n" (tối đa 2 dòng, xem translate.ts).
-          // pre-line: tôn trọng "\n", vẫn gộp khoảng trắng thừa và tự wrap khi tràn.
           whiteSpace: "pre-line",
           fontFamily: font.stack,
           fontSize: Math.round(fontSize * u),
-          fontWeight: 700,
+          fontWeight: isStickerHana ? 900 : 700,
           lineHeight: 1.3,
           letterSpacing: "-0.02em",
           textAlign: "center",
-          color,
+          color: isStickerHana ? stickerColor : color,
           textShadow,
           maxWidth: "100%",
         }}
       >
-        {cue.text}
+        {isStickerHana ? (
+          <>
+            {/* Lớp dưới: viền đen bọc ngoài dày */}
+            <span
+              aria-hidden
+              style={{
+                position: "absolute",
+                inset: 0,
+                color: "#000000",
+                WebkitTextStroke: `${Math.max(4, Math.round(14 * u))}px #000000`,
+                paintOrder: "stroke fill",
+              }}
+            >
+              {cue.text}
+            </span>
+            {/* Lớp trên: chữ vàng đậm + viền trắng mảnh */}
+            <span
+              style={{
+                position: "relative",
+                color: stickerColor,
+                WebkitTextStroke: `${Math.max(2, Math.round(6 * u))}px #FFFFFF`,
+                paintOrder: "stroke fill",
+              }}
+            >
+              {cue.text}
+            </span>
+          </>
+        ) : (
+          cue.text
+        )}
       </div>
     </AbsoluteFill>
   );

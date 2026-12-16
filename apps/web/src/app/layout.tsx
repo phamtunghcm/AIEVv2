@@ -20,8 +20,8 @@ export const metadata: Metadata = {
   icons: { icon: FAVICON },
 };
 
-/** Chống FOUC: áp data-theme trước khi paint. Mặc định light. */
-const THEME_SCRIPT = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}`;
+/** Chống FOUC: áp data-theme trước khi paint. Mặc định dark cho không gian dựng video. */
+const THEME_SCRIPT = `try{if(localStorage.getItem("theme")!=="light")document.documentElement.setAttribute("data-theme","dark")}catch(e){}`;
 
 /**
  * Link tunnel `?t=<token>`: cất token vào localStorage (khóa TOKEN_KEY của

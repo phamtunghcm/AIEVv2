@@ -35,7 +35,7 @@ import type {
 import { SPEED_MAX, SPEED_MIN, sceneSpeedOf as engineSceneSpeedOf } from "@engine/duration";
 import { CUE_SCALE_MAX, CUE_SCALE_MIN } from "@engine/manifest";
 import { keyframeValue, type LayerKeyframe as EngineLayerKeyframe } from "@engine/layerGeometry";
-import { effectiveOverlap, sceneDurationFrames } from "./timing";
+import { computeSceneSpans, effectiveOverlap, sceneDurationFrames } from "./timing";
 
 // ================================================================ kiểu chung
 
@@ -287,8 +287,19 @@ export function trimScene(
   edge: "start" | "end",
   delta: number,
   ctx: OpsContext,
+  locked: ReadonlySet<string> = new Set(),
 ): Timeline {
-  return withPunchInRetimed(tl, trimSceneRaw(tl, index, edge, delta, ctx), index, ctx.fps);
+  const trimmed = withPunchInRetimed(tl, trimSceneRaw(tl, index, edge, delta, ctx), index, ctx.fps);
+  if (trimmed === tl || tl.audio.voice) return trimmed;
+  // Không có track giọng đọc riêng: lời/âm thanh bám vào từng footage clip.
+  // Khi trim thay đổi độ dài scene `index`, dời toàn bộ cue/layer/sfx bắt đầu
+  // từ cuối scene đó trở đi theo đúng độ lệch để không bị lệch đồng bộ.
+  const oldSpans = computeSceneSpans(tl.scenes, ctx.fps);
+  const newSpans = computeSceneSpans(trimmed.scenes, ctx.fps);
+  const oldEnd = oldSpans[index]?.end;
+  const newEnd = newSpans[index]?.end;
+  if (oldEnd === undefined || newEnd === undefined || newEnd === oldEnd) return trimmed;
+  return shiftTimedFrom(trimmed, oldEnd, newEnd - oldEnd, locked);
 }
 
 function trimSceneRaw(
@@ -1339,11 +1350,34 @@ export function canDelete(tl: Timeline, sel: Selection | null): boolean {
  * trình phát sẽ hỏng) và không xóa giọng đọc (xương sống đồng bộ - đổi giọng là
  * việc của AI/luồng TTS, không phải một phím Delete).
  */
-export function deleteSelection(tl: Timeline, sel: Selection | null): Timeline {
+export function deleteSelection(
+  tl: Timeline,
+  sel: Selection | null,
+  fps?: number,
+  locked: ReadonlySet<string> = new Set(),
+): Timeline {
   if (!sel || !canDelete(tl, sel)) return tl;
   switch (sel.kind) {
-    case "scene":
-      return { ...tl, scenes: tl.scenes.filter((s) => s.id !== sel.id) };
+    case "scene": {
+      const idx = sceneIndexById(tl, sel.id);
+      if (idx < 0) return tl;
+      const oldSpans = fps ? computeSceneSpans(tl.scenes, fps) : null;
+      const nextScenes = tl.scenes.filter((s) => s.id !== sel.id);
+      // Nếu xóa scene B nằm giữa A và C, bỏ transitionOverlap cũ của A để A
+      // không tự crossfade thẳng sang C ngoài ý muốn.
+      if (idx > 0 && nextScenes[idx - 1]?.transitionOverlap) {
+        nextScenes[idx - 1] = { ...nextScenes[idx - 1], transitionOverlap: 0 };
+      }
+      const next: Timeline = { ...tl, scenes: nextScenes };
+      if (!fps || !oldSpans || tl.audio.voice) return next;
+      const newSpans = computeSceneSpans(nextScenes, fps);
+      const oldNextStart = oldSpans[idx + 1]?.start;
+      const newNextStart = newSpans[idx]?.start;
+      if (oldNextStart === undefined || newNextStart === undefined || newNextStart === oldNextStart) {
+        return next;
+      }
+      return shiftTimedFrom(next, oldNextStart, newNextStart - oldNextStart, locked);
+    }
     case "caption":
       return { ...tl, captions: tl.captions.filter((_, i) => i !== sel.index) };
     case "subtitle":
@@ -1763,18 +1797,27 @@ export function insertSceneAtFrame(
  * lạ). Track có tên trong `skip` giữ nguyên.
  */
 function shiftTimedFrom(tl: Timeline, at: number, delta: number, skip: ReadonlySet<string>): Timeline {
+  if (delta === 0) return tl;
   const late = (c: { from?: unknown } | null | undefined): boolean =>
     !!c && typeof c.from === "number" && c.from >= at;
-  const shift = <T extends { from: number }>(c: T): T => ({ ...c, from: c.from + delta });
+  const shift = <T extends { from: number }>(c: T): T => ({ ...c, from: Math.max(0, c.from + delta) });
   const next: Timeline = { ...tl };
-  if (!skip.has("caption")) next.captions = tl.captions.map((c) => (late(c) ? shiftWords(shift(c), delta) : c));
+  if (!skip.has("caption")) {
+    next.captions = tl.captions.map((c) => {
+      if (!late(c)) return c;
+      const actualDelta = Math.max(0, c.from + delta) - c.from;
+      return shiftWords({ ...c, from: c.from + actualDelta }, actualDelta);
+    });
+  }
   if (!skip.has("subtitle")) next.subtitles = tl.subtitles.map((c) => (late(c) ? shift(c) : c));
   if (!skip.has("overlay")) next.overlays = tl.overlays.map((c) => (late(c) ? shift(c) : c));
   if (!skip.has("sfx")) {
     next.audio = {
       ...tl.audio,
       sfx: tl.audio.sfx.map((s) =>
-        s && typeof s.atFrame === "number" && s.atFrame >= at ? { ...s, atFrame: s.atFrame + delta } : s,
+        s && typeof s.atFrame === "number" && s.atFrame >= at
+          ? { ...s, atFrame: Math.max(0, s.atFrame + delta) }
+          : s,
       ),
     };
   }

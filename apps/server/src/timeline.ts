@@ -604,7 +604,7 @@ function validateSubtitleStyle(v: unknown, is: Issues): void {
   is.optStr(v, "fontFamily", p);
   is.optNum(v, "fontSizePx", p, 0, Infinity, true);
   is.optStr(v, "color", p);
-  is.optEnum(v, "backdrop", p, ["blur", "solid", "none"]);
+  is.optEnum(v, "backdrop", p, ["blur", "solid", "none", "sticker-hana"]);
   is.optStr(v, "backdropColor", p);
   is.optNum(v, "blurPx", p, 0);
   is.optNum(v, "bottomPx", p, 0);
@@ -1058,6 +1058,7 @@ export async function probeMediaInfo(abs: string): Promise<MediaInfo | null> {
   if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.info;
 
   let info: MediaInfo = { durationSec: null };
+  let probed = false;
   try {
     const { code, stdout } = await execFileCaptureAll(
       "ffprobe",
@@ -1072,10 +1073,14 @@ export async function probeMediaInfo(abs: string): Promise<MediaInfo | null> {
       ]),
       { timeoutMs: 20_000 },
     );
-    if (code === 0) info = parseProbe(JSON.parse(stdout) as ProbeJson, abs);
+    if (code === 0) {
+      info = parseProbe(JSON.parse(stdout) as ProbeJson, abs);
+      probed = true;
+    }
   } catch {
-    /* ffprobe thiếu/hỏng - giữ durationSec null */
+    /* ffprobe thiếu/hỏng - giữ durationSec null và không ghim vào cache */
   }
+  if (!probed) return info;
   if (mediaCache.size >= MEDIA_CACHE_MAX) {
     const oldest = mediaCache.keys().next().value;
     if (oldest !== undefined) mediaCache.delete(oldest);

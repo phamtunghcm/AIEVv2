@@ -80,6 +80,8 @@ export interface CanvasOverlayProps {
   onEditText?: (sel: Selection) => void;
   /** transform = object transform MỚI trọn vẹn (đã gộp field cũ) */
   onTransform: (target: CanvasTarget, transform: Record<string, unknown>, phase: "preview" | "commit") => void;
+  /** Hiện khung lưới Safe-Zone (TikTok/Reels cho 9:16, Title-Safe cho 16:9) */
+  showSafeZone?: boolean;
 }
 
 interface Rect {
@@ -184,6 +186,7 @@ export function CanvasOverlay({
   onSelect,
   onEditText,
   onTransform,
+  showSafeZone = false,
 }: CanvasOverlayProps) {
   const { t } = useT();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -639,6 +642,38 @@ export function CanvasOverlay({
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
     >
+      {showSafeZone && rect && (
+        <div
+          className="pointer-events-none absolute overflow-hidden border border-dashed border-amber-400/70"
+          style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
+          aria-hidden="true"
+        >
+          {compHeight > compWidth ? (
+            <>
+              {/* Vùng che UI trên cùng TikTok/Reels (~13%) */}
+              <div
+                className="absolute inset-x-0 top-0 border-b border-dashed border-amber-400/60 bg-amber-500/10"
+                style={{ height: "13%" }}
+              />
+              {/* Vùng che cột nút Tim/Comment/Share bên phải (~13% rộng, nửa dưới) */}
+              <div
+                className="absolute right-0 bottom-[15%] border-l border-t border-dashed border-amber-400/60 bg-amber-500/10"
+                style={{ width: "13%", height: "42%" }}
+              />
+              {/* Vùng che caption/mô tả đáy (~15% / ~288px trên 1920) */}
+              <div
+                className="absolute inset-x-0 bottom-0 border-t border-dashed border-amber-400/60 bg-amber-500/10"
+                style={{ height: "15%" }}
+              />
+            </>
+          ) : (
+            <div
+              className="absolute border border-dashed border-amber-400/60"
+              style={{ inset: "10%" }}
+            />
+          )}
+        </div>
+      )}
       {boxStyle && selected && (
         <div
           className="pointer-events-none absolute border border-[var(--primary)]"

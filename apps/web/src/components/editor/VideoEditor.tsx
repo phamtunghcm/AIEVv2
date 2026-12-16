@@ -47,6 +47,7 @@ import {
   getMediaInfo,
   getTimeline,
   getTimelineRevisions,
+  importDriveAssetToProject,
   importLibraryFile,
   restoreTimelineRevision,
   uploadAsset,
@@ -311,6 +312,8 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   /** Bản sao của Ctrl+C - sống trong phiên, không qua clipboard hệ điều hành */
   const clipboardRef = useRef<ClipboardEntry | null>(null);
   const playerRef = useRef<PlayerRef | null>(null);
+  const [shuttleRate, setShuttleRate] = useState<number>(1);
+  const [safeZone, setSafeZone] = useState<boolean>(false);
   const libraryBusyRef = useRef(false);
   const pendingTargetRef = useRef<DropTarget | null>(null);
 
@@ -778,6 +781,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const togglePlay = useCallback(() => {
     const p = playerRef.current;
     if (!p) return;
+    setShuttleRate(1);
     if (p.isPlaying()) {
       p.pause();
       return;
@@ -788,8 +792,49 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   const step = useCallback(
     (delta: number) => {
+      setShuttleRate(1);
       playerRef.current?.pause();
       seek(playback.getFrame() + delta);
+    },
+    [playback, seek],
+  );
+
+  // Tua ngược khi shuttleRate < 0 (Remotion Player chỉ phát xuôi playbackRate > 0)
+  useEffect(() => {
+    if (shuttleRate >= 0) return;
+    const stepFrames = Math.abs(shuttleRate);
+    const intervalMs = Math.max(16, Math.round(1000 / Math.max(1, fps)));
+    const id = window.setInterval(() => {
+      const cur = playback.getFrame();
+      if (cur <= 0) {
+        setShuttleRate(0);
+        return;
+      }
+      seek(Math.max(0, cur - stepFrames));
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [shuttleRate, fps, playback, seek]);
+
+  const shuttle = useCallback(
+    (dir: -1 | 0 | 1) => {
+      const p = playerRef.current;
+      if (!p) return;
+      if (dir === 0) {
+        p.pause();
+        setShuttleRate(0);
+        return;
+      }
+      if (dir === 1) {
+        setShuttleRate((cur) => {
+          const next = !p.isPlaying() || cur <= 0 ? 1 : cur === 1 ? 1.5 : cur === 1.5 ? 2 : 4;
+          if (playback.getFrame() >= totalRef.current - 1) seek(0);
+          p.play();
+          return next;
+        });
+        return;
+      }
+      p.pause();
+      setShuttleRate((cur) => (cur >= 0 ? -1 : cur === -1 ? -2 : -4));
     },
     [playback, seek],
   );
@@ -896,8 +941,8 @@ export function VideoEditor({ projectId }: { projectId: string }) {
       return;
     }
     const sel = s.selection;
-    edit((tl) => deleteSelection(tl, sel), { selection: null });
-  }, [edit, flashNotice, t]);
+    edit((tl) => deleteSelection(tl, sel, fps, locksRef.current), { selection: null });
+  }, [edit, fps, flashNotice, t]);
 
   /** Hoàn tác / làm lại cũng không được đổi track đã khóa (chúng không đi qua edit()) */
   const historyHitsLock = (target: Timeline | undefined): boolean => {
@@ -1070,7 +1115,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
       const musicFile = item.source === "project" ? item.relPath : item.source === "music" ? item.file : null;
       if (track === "music" && !confirmed && s.timeline.audio.music && musicFile) {
         const cur = s.timeline.audio.music.file;
-        const same = item.source === "project" ? cur === item.relPath : cur.split("/").pop() === item.file;
+        const same =
+          item.source === "project"
+            ? cur === item.relPath
+            : item.source === "imports"
+              ? cur.split("/").pop() === item.name
+              : cur.split("/").pop() === item.file;
         if (!same) {
           pendingTargetRef.current = target ?? null;
           setPendingMusic(item);
@@ -1083,9 +1133,22 @@ export function VideoEditor({ projectId }: { projectId: string }) {
       setLibraryBusy({ key, name: item.name, importing: item.source !== "project" });
       libraryBusyRef.current = true;
       try {
-        if (track === "layer" && item.source === "project" && item.kind !== "audio") {
-          const rel = item.relPath;
-          const kind = item.kind;
+        // Nếu kéo/chọn từ tab "Drive" (imports/), chép trực tiếp local vào assets/
+        // của project rồi chạy tiếp đúng luồng của "project" (0 upload qua trình duyệt).
+        let resolvedItem: LibraryItem = item;
+        if (item.source === "imports") {
+          const imported = await importDriveAssetToProject(projectId, item.relPath);
+          setAssetsTick((n) => n + 1);
+          resolvedItem = {
+            source: "project",
+            kind: item.kind,
+            relPath: imported.relPath,
+            name: item.name,
+          };
+        }
+        if (track === "layer" && resolvedItem.source === "project" && resolvedItem.kind !== "audio") {
+          const rel = resolvedItem.relPath;
+          const kind = resolvedItem.kind;
           // Đo cả ảnh: kích thước file (tỉ lệ hộp layer) vào preview.media
           const measured = await measure(rel);
           const sec = kind === "video" ? measured : null;
@@ -1102,26 +1165,26 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           edit((tl) => addLayer(tl, layer), { selection: { kind: "layer", id } });
           return;
         }
-        if (track === "scene" && item.source === "project" && item.kind !== "audio") {
-          const rel = item.relPath;
+        if (track === "scene" && resolvedItem.source === "project" && resolvedItem.kind !== "audio") {
+          const rel = resolvedItem.relPath;
           // Đo cả ảnh: measure → rememberMedia ghi file vào preview.mediaVersions,
           // không thì bản xem trước coi ảnh mới là "thiếu file" tới lần tải lại kế
           const measured = await measure(rel);
           const scene =
-            item.kind === "video" ? newFootageScene("", rel, measured, fps) : newImageScene("", rel, fps);
+            resolvedItem.kind === "video" ? newFootageScene("", rel, measured, fps) : newImageScene("", rel, fps);
           const latest = stateRef.current.timeline;
           if (!latest || readOnlyRef.current) return;
           const id = sceneIdFromFile(latest.scenes, rel);
           edit((tl) => addScene(tl, sceneIndex, { ...scene, id }), { selection: { kind: "scene", id } });
           return;
         }
-        if (track === "sfx" && (item.source === "sfx" || (item.source === "project" && item.kind === "audio"))) {
+        if (track === "sfx" && (resolvedItem.source === "sfx" || (resolvedItem.source === "project" && resolvedItem.kind === "audio"))) {
           let rel: string;
-          if (item.source === "project") {
-            rel = item.relPath;
+          if (resolvedItem.source === "project") {
+            rel = resolvedItem.relPath;
             await measure(rel);
           } else {
-            rel = await importFromLibrary("sfx", item.file);
+            rel = await importFromLibrary("sfx", resolvedItem.file);
           }
           const latest = stateRef.current.timeline;
           if (!latest || readOnlyRef.current) return;
@@ -1648,6 +1711,15 @@ export function VideoEditor({ projectId }: { projectId: string }) {
         if (onButton) return; // Space trên nút = bấm nút đó (bàn phím/a11y)
         e.preventDefault();
         togglePlay();
+      } else if ((key === "j" || key === "J") && !mod && !e.altKey) {
+        e.preventDefault();
+        shuttle(-1);
+      } else if ((key === "k" || key === "K") && !mod && !e.altKey) {
+        e.preventDefault();
+        shuttle(0);
+      } else if ((key === "l" || key === "L") && !mod && !e.altKey) {
+        e.preventDefault();
+        shuttle(1);
       } else if ((key === "ArrowLeft" || key === "ArrowRight") && !mod && !e.altKey) {
         e.preventDefault();
         const unit = e.shiftKey ? Math.round(fps) : 1;
@@ -1701,6 +1773,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   }, [
     fps,
     togglePlay,
+    shuttle,
     step,
     seek,
     splitAction,
@@ -2377,6 +2450,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
                     project={info.project}
                     preview={info.preview}
                     controls={false}
+                    playbackRate={shuttleRate > 0 ? shuttleRate : 1}
                   />
                   {/* Lớp kéo-thả trực tiếp trên hình (chọn/dời/đổi cỡ/xoay) - đè lên
                       trình phát, cùng hàm hình học layerBox với engine */}
@@ -2393,6 +2467,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
                     onSelect={select}
                     onEditText={onCanvasEditText}
                     onTransform={onCanvasTransform}
+                    showSafeZone={safeZone}
                   />
                 </>
               ) : (
@@ -2412,6 +2487,9 @@ export function VideoEditor({ projectId }: { projectId: string }) {
               onToggle={togglePlay}
               onStep={step}
               disabled={timeline.scenes.length === 0}
+              shuttleRate={shuttleRate}
+              safeZone={safeZone}
+              onToggleSafeZone={() => setSafeZone((v) => !v)}
             />
           </div>
           <EditorErrorBoundary

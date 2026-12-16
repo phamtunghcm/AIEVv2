@@ -29,6 +29,9 @@ export const vi: Record<string, string> = {
 
   // ===== Điều hướng (Shell) =====
   "nav.dashboard": "Dashboard",
+  "nav.group.workspace": "Không gian làm việc",
+  "nav.group.ai-tools": "Công cụ AI",
+  "nav.group.library": "Thư viện & Hệ thống",
   "nav.projects": "Videos Project",
   "nav.images": "Images Project",
   "nav.styles": "Style Design",
@@ -210,6 +213,12 @@ export const vi: Record<string, string> = {
 
   // ===== Dashboard =====
   "dash.subtitle": "Tổng quan hệ thống edit video",
+  "dash.quick.new-project": "Tạo Project Mới",
+  "dash.quick.new-project-sub": "Upload nhiều clip & dựng bằng AI",
+  "dash.quick.auto-cut": "Auto-Cut Nhanh",
+  "dash.quick.auto-cut-sub": "Cắt video dài thành nhiều clip ngắn",
+  "dash.quick.text-to-video": "Text to Video",
+  "dash.quick.text-to-video-sub": "Biến kịch bản / bài viết thành video",
   "dash.job.scene-draft": "Render scene (draft)",
   "dash.job.scene-final": "Render scene (final)",
   "dash.job.assemble-draft": "Lắp ráp (draft)",
@@ -2012,6 +2021,9 @@ export const vi: Record<string, string> = {
     "Chưa có GEMINI_API_KEY trong file .env ở gốc repo. Lấy key tại aistudio.google.com/apikey rồi khởi động lại server.",
   "ttv.voice.engine.why.NO_PYTHON":
     "Không tìm thấy Python phù hợp trên máy. Cài Python 3.11 đến 3.14 rồi thử lại.",
+  "ttv.voice.engine.edge": "Flow Neural (miễn phí)",
+  "ttv.voice.engine.edge-desc": "20 giọng Việt & đa ngôn ngữ đa sắc thái kiểu Google Flow · 0 đồng API",
+  "ttv.voice.engine.why.NO_EDGE_TTS": "Chưa cài đặt engine Flow Neural (.runtime/edge-tts-venv).",
   "ttv.voice.engine.why.NO_VIENEU":
     "Chưa cài gói giọng offline. Chạy `pip install vieneu` rồi bấm Kiểm tra lại.",
   "ttv.voice.engine.why.NO_TORCH":
@@ -2879,6 +2891,7 @@ export const vi: Record<string, string> = {
   "editor.transport.next-frame": "Tiến 1 khung hình (→)",
   "editor.transport.play": "Phát (Space)",
   "editor.transport.pause": "Tạm dừng (Space)",
+  "editor.transport.safe-zone": "Khung an toàn TikTok / Reels",
   "editor.timeline.title": "Timeline",
   "editor.timeline.length": "Dài {time}",
   "editor.timeline.snap-hint": "Kéo để dời, kéo mép để cắt · giữ Alt để tắt hít",
@@ -3060,6 +3073,7 @@ export const vi: Record<string, string> = {
   "editor.keys.col-keys": "Phím",
   "editor.keys.col-action": "Tác dụng",
   "editor.keys.play": "Phát / tạm dừng",
+  "editor.keys.shuttle": "Tua lùi / dừng / tua nhanh (1.5×–4×)",
   "editor.keys.frame": "Lùi / tiến 1 khung hình",
   "editor.keys.second": "Lùi / tiến 1 giây",
   "editor.keys.home-end": "Về đầu / về cuối",

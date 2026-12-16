@@ -28,6 +28,7 @@ import {
 import { probeVideo } from "../reframe.js";
 import { STT_PROVIDERS, assertSttAvailable, isSttProvider, sttCapabilities } from "../stt.js";
 import { translateCues } from "../translate.js";
+import { listEdgeVoices } from "../ttsEdge.js";
 import {
   SUBTITLE_FONTS,
   TRANSLATE_MODES,
@@ -749,7 +750,11 @@ async function assertDubEngineReady(meta: TranslateVideoMeta): Promise<void> {
 /** Kho giọng của engine đang chọn - dùng chung cho nghe thử và cho việc gán */
 async function voiceCatalogOf(meta: TranslateVideoMeta): Promise<TtsVoice[]> {
   try {
-    return meta.dub.engine === "vieneu" ? await listLocalVoices() : await listVoices();
+    return meta.dub.engine === "edge"
+      ? listEdgeVoices()
+      : meta.dub.engine === "vieneu"
+        ? await listLocalVoices()
+        : await listVoices();
   } catch {
     return [];
   }

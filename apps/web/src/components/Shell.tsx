@@ -49,6 +49,7 @@ import {
   ScrollText,
   Settings2,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -125,31 +126,44 @@ function GithubMark({ size = 14 }: { size?: number }) {
   );
 }
 
-const NAV = [
-  { href: "/", label: "nav.dashboard", icon: LayoutDashboard },
-  { href: "/projects", label: "nav.projects", icon: Clapperboard },
-  { href: "/images", label: "nav.images", icon: Images },
-  { href: "/auto-cut", label: "nav.auto-cut", icon: Scissors },
-  { href: "/text-to-video", label: "nav.text-to-video", icon: FileText },
-  // Ngay dưới Text to video theo đúng yêu cầu: hai tính năng đều "đưa nội dung
-  // vào, nhận video ra", để cạnh nhau người dùng khỏi phải quét cả sidebar.
-  { href: "/translate-video", label: "nav.translate-video", icon: Languages },
-  // Đặt ngay dưới cụm Text to video: thư viện giọng chỉ có nghĩa với tính năng
-  // đó, để lẫn xuống cụm thư viện phía dưới là người dùng không tìm ra.
-  { href: "/voices", label: "nav.voices", icon: Mic },
-  { href: "/styles", label: "nav.styles", icon: Palette },
-  // Ngay dưới Style Design: hai lớp "style" chồng nhau nên để cạnh nhau cho dễ
-  // phân biệt - Style Design là màu/font/logo thương hiệu, còn cái này là chất
-  // liệu và chuyển động của riêng từng video (xem CLAUDE.md mục 5.6).
-  { href: "/video-styles", label: "nav.video-styles", icon: Shapes },
-  { href: "/queue", label: "nav.queue", icon: ListVideo },
-  { href: "/assets", label: "nav.assets", icon: FolderOpen },
-  { href: "/sfx", label: "nav.sfx", icon: AudioLines },
-  { href: "/prompts", label: "nav.prompts", icon: ScrollText },
-  { href: "/skills", label: "nav.skills", icon: BookOpen },
-  { href: "/config", label: "nav.config", icon: Settings2 },
-  { href: "/connections", label: "nav.connections", icon: Plug },
-] as const;
+const NAV_GROUPS: ReadonlyArray<{
+  label: string;
+  items: ReadonlyArray<{ href: string; label: string; icon: LucideIcon }>;
+}> = [
+  {
+    label: "nav.group.workspace",
+    items: [
+      { href: "/", label: "nav.dashboard", icon: LayoutDashboard },
+      { href: "/projects", label: "nav.projects", icon: Clapperboard },
+      { href: "/images", label: "nav.images", icon: Images },
+    ],
+  },
+  {
+    label: "nav.group.ai-tools",
+    items: [
+      { href: "/auto-cut", label: "nav.auto-cut", icon: Scissors },
+      { href: "/text-to-video", label: "nav.text-to-video", icon: FileText },
+      { href: "/translate-video", label: "nav.translate-video", icon: Languages },
+      { href: "/voices", label: "nav.voices", icon: Mic },
+    ],
+  },
+  {
+    label: "nav.group.library",
+    items: [
+      { href: "/styles", label: "nav.styles", icon: Palette },
+      { href: "/video-styles", label: "nav.video-styles", icon: Shapes },
+      { href: "/queue", label: "nav.queue", icon: ListVideo },
+      { href: "/assets", label: "nav.assets", icon: FolderOpen },
+      { href: "/sfx", label: "nav.sfx", icon: AudioLines },
+      { href: "/prompts", label: "nav.prompts", icon: ScrollText },
+      { href: "/skills", label: "nav.skills", icon: BookOpen },
+      { href: "/config", label: "nav.config", icon: Settings2 },
+      { href: "/connections", label: "nav.connections", icon: Plug },
+    ],
+  },
+];
+
+const NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -505,29 +519,34 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
 
             <nav
-              className="flex flex-col gap-1"
+              className="flex flex-col gap-3"
               aria-label={t("shell.nav-aria")}
             >
-              {NAV.map(({ href, label, icon: Icon }) => {
-                const text = t(label);
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    // title + aria-label luôn có: lúc rail gấp thì đây là thứ
-                    // duy nhất cho biết icon này là gì
-                    title={text}
-                    aria-label={text}
-                    aria-current={isActive(pathname, href) ? "page" : undefined}
-                    className={`nav-item ${isActive(pathname, href) ? "active" : ""}`}
-                  >
-                    <Icon size={18} strokeWidth={1.75} className="shrink-0" />
-                    <span className="shell-nav-label min-w-0 truncate">
-                      {text}
-                    </span>
-                  </Link>
-                );
-              })}
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label} className="flex flex-col gap-1">
+                  <span className="shell-nav-label px-2.5 pt-1 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    {t(group.label)}
+                  </span>
+                  {group.items.map(({ href, label, icon: Icon }) => {
+                    const text = t(label);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        title={text}
+                        aria-label={text}
+                        aria-current={isActive(pathname, href) ? "page" : undefined}
+                        className={`nav-item ${isActive(pathname, href) ? "active" : ""}`}
+                      >
+                        <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                        <span className="shell-nav-label min-w-0 truncate">
+                          {text}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
 
             {/* Cuối sidebar: link mã nguồn nằm TRÊN badge phiên bản - hai thứ này

@@ -42,12 +42,15 @@ import {
   deleteClonedVoice,
   getClonedVoices,
   getTtsEngines,
+  getTtsVoices,
   mediaUrl,
   previewClonedVoice,
+  previewTtsVoice,
   updateClonedVoice,
   type ClonedVoice,
   type TtsEngineStatus,
   type TtsGender,
+  type TtsVoice,
 } from "@/lib/api";
 import { Badge } from "@/components/Badge";
 import { Banner } from "@/components/Banner";
@@ -1036,6 +1039,104 @@ function VoiceCard({
   );
 }
 
+function FlowVoiceGallery({ player }: { player: Player }) {
+  const { lang } = useT();
+  const [list, setList] = useState<TtsVoice[] | null>(null);
+  const [gender, setGender] = useState<"all" | "nu" | "nam">("all");
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    getTtsVoices("edge")
+      .then((v) => setList(v))
+      .catch(() => setList([]));
+  }, []);
+
+  if (!list || list.length === 0) return null;
+
+  const shown = list.filter((v) => gender === "all" || v.gender === gender);
+
+  async function togglePlay(v: TtsVoice) {
+    const key = `flow:${v.name}`;
+    if (player.playing === key) {
+      player.stop();
+      return;
+    }
+    setErr(null);
+    setLoadingId(v.name);
+    try {
+      const res = await previewTtsVoice({
+        engine: "edge",
+        voice: v.name,
+        uiLang: lang,
+      });
+      const url = URL.createObjectURL(res);
+      player.play(key, url, { objectUrl: true });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingId(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 className="t-eyebrow">Flow Neural ({shown.length} giọng miễn phí)</h2>
+          <Badge tone="success" label="0 đồng API" />
+        </div>
+        <Segmented
+          label="Lọc giới tính giọng Flow"
+          value={gender}
+          onChange={setGender}
+          options={[
+            { value: "all", label: `Tất cả (${list.length})` },
+            { value: "nu", label: `Nữ (${list.filter((v) => v.gender === "nu").length})` },
+            { value: "nam", label: `Nam (${list.filter((v) => v.gender === "nam").length})` },
+          ]}
+        />
+      </div>
+      {err && <Banner tone="danger" message="Không nghe thử được giọng" detail={err} />}
+      <div className={VOICE_GRID}>
+        {shown.map((v) => {
+          const key = `flow:${v.name}`;
+          const isPlaying = player.playing === key;
+          const isLoading = loadingId === v.name;
+          return (
+            <Card key={v.name}>
+              <div className="flex h-full flex-col gap-2 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-sm font-semibold text-[var(--text)]">{v.title}</span>
+                  <Badge tone="muted" label={v.gender === "nu" ? "Nữ" : "Nam"} />
+                </div>
+                <p className="text-meta text-[var(--text-muted)]">{v.label}</p>
+                <div className="mt-auto flex items-center justify-end pt-2">
+                  <Button
+                    variant="secondary"
+                    small
+                    disabled={isLoading}
+                    onClick={() => void togglePlay(v)}
+                  >
+                    {isLoading ? (
+                      <Loader2 size={13} strokeWidth={2} className="animate-spin" />
+                    ) : isPlaying ? (
+                      <Square size={13} strokeWidth={2} />
+                    ) : (
+                      <Volume2 size={13} strokeWidth={2} />
+                    )}
+                    {isPlaying ? "Dừng" : "Nghe thử"}
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ============ Trang ============
 
 export default function VoicesPage() {
@@ -1116,7 +1217,10 @@ export default function VoicesPage() {
           `detail` (gấp lại) - giống 9 trang danh sách còn lại. */}
       {error && <ErrorBanner message={t("voices.load-error")} detail={error} />}
 
-      {/* 1. Engine trước tiên: chưa cài thì mọi thứ dưới đây đều vô nghĩa */}
+      {/* 0. Kho 20 giọng Flow Neural miễn phí kiểu Google Flow (dùng ngay 0 đồng API) */}
+      <FlowVoiceGallery player={player} />
+
+      {/* 1. Engine nhân bản giọng offline (VieNeu) */}
       <EngineCard
         status={status ?? null}
         state={state}

@@ -109,17 +109,20 @@ const KIND_LABEL_KEY: Record<TtsVoiceKind, string> = {
 };
 
 const ENGINE_LABEL_KEY: Record<TtsEngine, string> = {
+  edge: "ttv.voice.engine.edge",
   gemini: "ttv.voice.engine.gemini",
   vieneu: "ttv.voice.engine.vieneu",
 };
 
 const ENGINE_DESC_KEY: Record<TtsEngine, string> = {
+  edge: "ttv.voice.engine.edge-desc",
   gemini: "ttv.voice.engine.gemini-desc",
   vieneu: "ttv.voice.engine.vieneu-desc",
 };
 
 /** Đám mây vs con chip - hai icon nói ngay "chạy ở đâu" trước khi đọc chữ. */
 const ENGINE_ICON: Record<TtsEngine, typeof Cloud> = {
+  edge: Cloud,
   gemini: Cloud,
   vieneu: Cpu,
 };
@@ -129,6 +132,7 @@ const ENGINE_ICON: Record<TtsEngine, typeof Cloud> = {
  * (server mới hơn web) rơi về ".unknown" thay vì in thẳng mã máy ra màn hình.
  */
 const ENGINE_REASONS = [
+  "NO_EDGE_TTS",
   "NO_GEMINI_KEY",
   "NO_PYTHON",
   "NO_VIENEU",
@@ -234,7 +238,8 @@ export function VoicePicker({
 
   // Phiên cũ lưu trước khi có engine thứ hai không có field này - đọc lên thành
   // "gemini" đúng như server làm, đừng để undefined lọt xuống dưới.
-  const engine: TtsEngine = value.engine === "vieneu" ? "vieneu" : "gemini";
+  const engine: TtsEngine =
+    value.engine === "vieneu" ? "vieneu" : value.engine === "gemini" ? "gemini" : "edge";
   const isGemini = engine === "gemini";
 
   const [engines, setEngines] = useState<TtsEngineStatus[] | null>(null);

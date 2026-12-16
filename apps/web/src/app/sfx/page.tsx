@@ -219,7 +219,7 @@ export default function SfxPage() {
 
   // Upload modal
   const [open, setOpen] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [tags, setTags] = useState("");
   const [description, setDescription] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -369,18 +369,20 @@ export default function SfxPage() {
   // lên một file người dùng không còn thấy (vd file của lần bấm Hủy trước).
   function closeUpload() {
     setOpen(false);
-    setFile(null);
+    setFiles([]);
     setUploadError(null);
   }
 
   async function onUpload() {
-    if (!file || uploading) return;
+    if (files.length === 0 || uploading) return;
     setUploading(true);
     setUploadError(null);
     try {
-      await uploadSfx(file, tags.trim(), description.trim());
+      for (const f of files) {
+        await uploadSfx(f, tags.trim(), description.trim());
+      }
       setOpen(false);
-      setFile(null);
+      setFiles([]);
       setTags("");
       setDescription("");
       await load();
@@ -530,7 +532,7 @@ export default function SfxPage() {
             <Button variant="secondary" onClick={closeUpload}>
               {t("common.cancel")}
             </Button>
-            <Button onClick={onUpload} disabled={!file || uploading}>
+            <Button onClick={onUpload} disabled={files.length === 0 || uploading}>
               {uploading ? t("common.uploading") : t("assets.upload")}
             </Button>
           </>
@@ -541,9 +543,10 @@ export default function SfxPage() {
           <input
             id="sfx-file"
             type="file"
+            multiple
             accept="audio/*"
             className="input h-auto py-1.5"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => setFiles(e.target.files ? Array.from(e.target.files) : [])}
           />
         </Field>
         <Field label={t("sfx.tags-label")} htmlFor="sfx-tags">
@@ -673,7 +676,7 @@ function MusicSection({
   const [playing, setPlaying] = useState<string | null>(null);
 
   // Upload modal
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [tags, setTags] = useState("");
   const [description, setDescription] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -786,18 +789,20 @@ function MusicSection({
   // Như closeUpload của nửa sound effect: đóng modal là bỏ file đã chọn
   function closeAdd() {
     onCloseAdd();
-    setFile(null);
+    setFiles([]);
     setUploadError(null);
   }
 
   async function onUpload() {
-    if (!file || uploading) return;
+    if (files.length === 0 || uploading) return;
     setUploading(true);
     setUploadError(null);
     try {
-      await uploadMusic(file, tags.trim(), description.trim());
+      for (const f of files) {
+        await uploadMusic(f, tags.trim(), description.trim());
+      }
       onCloseAdd();
-      setFile(null);
+      setFiles([]);
       setTags("");
       setDescription("");
       await load();
@@ -872,7 +877,7 @@ function MusicSection({
             <Button variant="secondary" onClick={closeAdd}>
               {t("common.cancel")}
             </Button>
-            <Button onClick={onUpload} disabled={!file || uploading}>
+            <Button onClick={onUpload} disabled={files.length === 0 || uploading}>
               {uploading ? t("common.uploading") : t("assets.upload")}
             </Button>
           </>
@@ -883,9 +888,10 @@ function MusicSection({
           <input
             id="music-file"
             type="file"
+            multiple
             accept="audio/*"
             className="input h-auto py-1.5"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => setFiles(e.target.files ? Array.from(e.target.files) : [])}
           />
         </Field>
         <Field label={t("music.tags-label")} htmlFor="music-tags">

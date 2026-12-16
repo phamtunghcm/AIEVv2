@@ -18,6 +18,7 @@
  */
 
 import { resolveSceneDurationInFrames } from "@engine/manifest";
+import { resolveSceneOverlaps } from "@engine/duration";
 import type { Timeline, TimelineScene } from "@/lib/api";
 
 /** Độ dài frame của scene như engine tính; null = chưa suy ra được. */
@@ -47,32 +48,36 @@ export interface SceneSpan {
   invalid: boolean;
 }
 
-/** Overlap hiệu lực của scene `i` - kẹp đúng như buildPreviewManifest. */
+/** Overlap hiệu lực của scene `i` - kẹp đúng như buildPreviewManifest & Assemble. */
 export function effectiveOverlap(scenes: TimelineScene[], i: number, fps: number): number {
-  const raw = scenes[i]?.transitionOverlap;
-  if (typeof raw !== "number" || !(raw > 0)) return 0;
-  if (i >= scenes.length - 1) return raw;
-  const cur = sceneDurationFrames(scenes[i], fps);
-  const next = sceneDurationFrames(scenes[i + 1], fps);
-  if (cur === null || next === null) return raw;
-  return Math.min(raw, Math.max(0, Math.min(cur, next)));
+  const durations = scenes.map((s) => sceneDurationFrames(s, fps));
+  const overlaps = resolveSceneOverlaps(
+    durations,
+    scenes.map((s) => s.transitionOverlap),
+  );
+  return overlaps[i] ?? 0;
 }
 
 /** Vị trí [start, end) của mọi scene trên composition - khớp Assemble. */
 export function computeSceneSpans(scenes: TimelineScene[], fps: number): SceneSpan[] {
   const spans: SceneSpan[] = [];
+  const durations = scenes.map((s) => sceneDurationFrames(s, fps));
+  const overlaps = resolveSceneOverlaps(
+    durations,
+    scenes.map((s) => s.transitionOverlap),
+  );
   let from = 0;
   scenes.forEach((scene, index) => {
-    const resolved = sceneDurationFrames(scene, fps);
+    const resolved = durations[index];
     const duration = resolved ?? 1;
-    const overlapOut = effectiveOverlap(scenes, index, fps);
+    const overlapOut = index < scenes.length - 1 ? (overlaps[index] ?? 0) : 0;
     spans.push({
       index,
       id: scene.id,
       start: from,
       end: from + duration,
       duration,
-      overlapOut: index < scenes.length - 1 ? overlapOut : 0,
+      overlapOut,
       invalid: resolved === null,
     });
     from += duration - overlapOut;

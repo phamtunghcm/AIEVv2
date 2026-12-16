@@ -6,6 +6,7 @@ import { nanoid } from "nanoid";
 import { paths } from "../config.js";
 import { broadcast } from "../events.js";
 import { listProjectAssets, projectDirOf, projectExists } from "../meta.js";
+import { maybeCreateVideoProxy } from "../proxy.js";
 import { isKnownUploadToken, isValidUploadToken } from "./uploadSession.js";
 import {
   HttpError,
@@ -265,6 +266,9 @@ router.post("/", uploadProgress, upload.single("file"), (req, res) => {
 
     const destAbs = path.join(dir, finalName);
     moveFile(uploaded.path, destAbs);
+    if (scope === "project" && projectId) {
+      maybeCreateVideoProxy(projectId, `assets/${finalName}`, destAbs);
+    }
     uploadTrackers.get(req)?.done(projectId, finalName);
     res.status(201).json(fileInfoOf(destAbs));
   } catch (err) {
@@ -278,6 +282,54 @@ router.post("/", uploadProgress, upload.single("file"), (req, res) => {
     }
     throw err;
   }
+});
+
+// POST /api/assets/import-to-project { projectId, relPath }
+// Chép thẳng 1 file từ imports/ (bao gồm kho Google Drive gắn qua symlink)
+// sang video-projects/<projectId>/assets/ mà không cần upload lại qua trình duyệt.
+router.post("/import-to-project", (req, res) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const projectId = typeof body.projectId === "string" ? body.projectId.trim() : "";
+  const relPath = typeof body.relPath === "string" ? body.relPath.trim() : "";
+  if (!projectId) throw new HttpError(400, "MISSING_PROJECT_ID", "Thiếu projectId");
+  if (!relPath || !relPath.startsWith("imports/")) {
+    throw new HttpError(400, "INVALID_REL_PATH", "relPath phải bắt đầu bằng imports/");
+  }
+
+  const normalized = path.posix.normalize(relPath);
+  if (normalized.includes("..") || !normalized.startsWith("imports/")) {
+    throw new HttpError(400, "INVALID_REL_PATH", "Đường dẫn không hợp lệ");
+  }
+  const subRel = normalized.slice("imports/".length);
+  const srcAbs = path.join(paths.importsDir, ...subRel.split("/"));
+  if (!fs.existsSync(srcAbs) || !fs.statSync(srcAbs).isFile()) {
+    throw new HttpError(404, "ASSET_NOT_FOUND", `Không tìm thấy file nguồn: ${relPath}`);
+  }
+
+  const destDir = resolveScopeDir("project", projectId, true);
+  ensureDir(destDir);
+  const srcStat = fs.statSync(srcAbs);
+  const safeName = sanitizeFileName(path.basename(srcAbs));
+  const ext = path.extname(safeName).toLowerCase();
+  if (!ALLOWED_UPLOAD_EXT.has(ext)) {
+    throw new HttpError(400, "FILE_TYPE_NOT_ALLOWED", `Không hỗ trợ định dạng "${ext}"`);
+  }
+
+  const base = path.basename(safeName, ext);
+  let finalName = safeName;
+  let destAbs = path.join(destDir, finalName);
+  // Nếu file cùng tên & cùng dung lượng đã nằm sẵn trong project → tái sử dụng ngay
+  if (fs.existsSync(destAbs) && fs.statSync(destAbs).size === srcStat.size) {
+    res.status(200).json({ relPath: `assets/${finalName}`, file: fileInfoOf(destAbs) });
+    return;
+  }
+  for (let n = 2; finalName === "assets.json" || fs.existsSync(path.join(destDir, finalName)); n++) {
+    finalName = `${base}-${n}${ext}`;
+  }
+  destAbs = path.join(destDir, finalName);
+  fs.copyFileSync(srcAbs, destAbs);
+  maybeCreateVideoProxy(projectId, `assets/${finalName}`, destAbs);
+  res.status(201).json({ relPath: `assets/${finalName}`, file: fileInfoOf(destAbs) });
 });
 
 export default router;

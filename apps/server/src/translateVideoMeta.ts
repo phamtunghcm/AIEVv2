@@ -62,8 +62,8 @@ export type TranslateStatus =
   | "failed";
 
 /** Nền chữ phụ đề: mờ nền phía sau, khối đặc, hoặc không có gì */
-export type SubtitleBackdrop = "blur" | "solid" | "none";
-export const SUBTITLE_BACKDROPS: SubtitleBackdrop[] = ["blur", "solid", "none"];
+export type SubtitleBackdrop = "blur" | "solid" | "none" | "sticker-hana";
+export const SUBTITLE_BACKDROPS: SubtitleBackdrop[] = ["blur", "solid", "none", "sticker-hana"];
 
 /**
  * Font phụ đề là một ID TRONG DANH SÁCH CHO PHÉP, không phải tên family tự do.

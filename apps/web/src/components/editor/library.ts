@@ -13,6 +13,7 @@
 /** Một món kéo được từ thư viện. Đường dẫn project là TƯƠNG ĐỐI thư mục project. */
 export type LibraryItem =
   | { source: "project"; kind: "video" | "image" | "audio"; relPath: string; name: string }
+  | { source: "imports"; kind: "video" | "image" | "audio"; relPath: string; name: string }
   | { source: "sfx"; file: string; name: string }
   | { source: "music"; file: string; name: string };
 
@@ -39,6 +40,9 @@ export function dropTracksOf(item: LibraryItem): DropTrack[] {
       // Video/ảnh: mặc định thành scene; thả lên track Layer thì thành layer chồng
       if (item.kind !== "audio") return ["scene", "layer"];
       return /^assets\/music\//i.test(item.relPath.replace(/\\/g, "/")) ? ["music", "sfx"] : ["sfx", "music"];
+    case "imports":
+      if (item.kind !== "audio") return ["scene", "layer"];
+      return ["sfx", "music"];
     case "sfx":
       return ["sfx"];
     case "music":
@@ -64,9 +68,9 @@ export function readDragData(dt: DataTransfer): LibraryItem | null {
     if (!raw || typeof raw !== "object") return null;
     const o = raw as Record<string, unknown>;
     const name = typeof o.name === "string" ? o.name : "";
-    if (o.source === "project" && typeof o.relPath === "string") {
+    if ((o.source === "project" || o.source === "imports") && typeof o.relPath === "string") {
       if (o.kind === "video" || o.kind === "image" || o.kind === "audio") {
-        return { source: "project", kind: o.kind, relPath: o.relPath, name };
+        return { source: o.source, kind: o.kind, relPath: o.relPath, name };
       }
       return null;
     }

@@ -7,7 +7,7 @@
  * trang thì không.
  */
 
-import { Pause, Play, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
+import { Pause, Play, ShieldCheck, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
 import { IconButton } from "@/components/IconButton";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
@@ -19,11 +19,17 @@ export function Transport({
   onToggle,
   onStep,
   disabled = false,
+  shuttleRate = 1,
+  safeZone = false,
+  onToggleSafeZone,
 }: {
   totalFrames: number;
   onToggle: () => void;
   onStep: (delta: number) => void;
   disabled?: boolean;
+  shuttleRate?: number;
+  safeZone?: boolean;
+  onToggleSafeZone?: () => void;
 }) {
   const { t, tf } = useT();
   const { playback, fps, seek } = useEditor();
@@ -63,6 +69,22 @@ export function Transport({
         >
           <SkipForward size={16} strokeWidth={1.75} />
         </IconButton>
+        {onToggleSafeZone && (
+          <IconButton
+            label={t("editor.transport.safe-zone")}
+            disabled={disabled}
+            onClick={onToggleSafeZone}
+            aria-pressed={safeZone}
+            className={safeZone ? "text-[var(--primary)] bg-[var(--primary-soft)]" : undefined}
+          >
+            <ShieldCheck size={16} strokeWidth={1.75} />
+          </IconButton>
+        )}
+        {shuttleRate !== 0 && shuttleRate !== 1 && (
+          <span className="rounded bg-[var(--primary-soft)] px-1.5 py-0.5 text-xs font-medium text-[var(--primary)] tabular-nums">
+            {shuttleRate}×
+          </span>
+        )}
       </div>
       {/* Không bao giờ xuống dòng (khung hẹp: nhóm nút tự ẩn bớt, mốc giờ giữ
           nguyên); mm:ss.ff kiểu NLE - ff là KHUNG HÌNH, không phải phần trăm giây,

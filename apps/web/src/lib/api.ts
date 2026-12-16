@@ -1537,6 +1537,12 @@ export const getAssets = (scope: AssetScope, projectId?: string) => {
   return request<FileInfo[]>(`/api/assets?${qs.toString()}`);
 };
 
+export const importDriveAssetToProject = (projectId: string, relPath: string) =>
+  request<{ relPath: string; file: FileInfo }>("/api/assets/import-to-project", {
+    method: "POST",
+    body: JSON.stringify({ projectId, relPath }),
+  });
+
 export const uploadAsset = (
   file: File,
   scope: AssetScope,
@@ -2840,9 +2846,9 @@ export interface TextToVideoSource {
  * - "vieneu": VieNeu-TTS chạy TRÊN MÁY (Apache 2.0), miễn phí, không cần mạng,
  *   và là engine duy nhất nhân bản được giọng. Đổi lại phải cài Python + gói.
  */
-export type TtsEngine = "gemini" | "vieneu";
+export type TtsEngine = "edge" | "gemini" | "vieneu";
 
-export const TTS_ENGINES: TtsEngine[] = ["gemini", "vieneu"];
+export const TTS_ENGINES: TtsEngine[] = ["edge", "gemini", "vieneu"];
 
 export interface TextToVideoVoice {
   /** Engine đọc - phiên cũ không có field này, server đọc lên thành "gemini". */
@@ -3458,7 +3464,7 @@ export const SUBTITLE_FONTS = ["vietnamese", "sans", "serif", "mono"] as const;
 export type SubtitleFontId = (typeof SUBTITLE_FONTS)[number];
 
 /** Nền sau chữ phụ đề - "blur" làm mờ hình phía sau, "solid" là màu đặc. */
-export type SubtitleBackdrop = "blur" | "solid" | "none";
+export type SubtitleBackdrop = "blur" | "solid" | "none" | "sticker-hana";
 
 export interface SubtitleStyle {
   /** id trong allowlist SUBTITLE_FONTS - server từ chối giá trị ngoài danh sách. */

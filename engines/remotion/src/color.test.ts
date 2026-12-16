@@ -42,7 +42,7 @@ test("preset đi TRƯỚC chỉnh tay", () => {
   for (const id of Object.keys(PRESET_APPROX)) {
     assert.ok(colorFilterCss({ preset: id }), `preset ${id} phải ra filter`);
   }
-  assert.equal(Object.keys(PRESET_APPROX).length, 14);
+  assert.equal(Object.keys(PRESET_APPROX).length, 17);
 });
 
 test("gradeAdjustCss = cssApprox cũ của ProjectAssetsCard", () => {

@@ -12,6 +12,7 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
     typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   const rows: { keys: string[][]; label: string }[] = [
     { keys: [["Space"]], label: t("editor.keys.play") },
+    { keys: [["J"], ["K"], ["L"]], label: t("editor.keys.shuttle") },
     { keys: [["←"], ["→"]], label: t("editor.keys.frame") },
     { keys: [["Shift", "←"], ["Shift", "→"]], label: t("editor.keys.second") },
     { keys: [["Home"], ["End"]], label: t("editor.keys.home-end") },

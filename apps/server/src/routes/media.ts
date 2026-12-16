@@ -1,6 +1,10 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import express, { Router } from "express";
-import { paths } from "../config.js";
+import { paths, repoRoot } from "../config.js";
+import { isVideoAssetExt, maybeCreateVideoProxy, proxyAbsFor } from "../proxy.js";
+import { execFileCaptureAll } from "../util.js";
 
 /**
  * GET /media/<relPath> - phát file tĩnh (video/audio seek được nhờ Range).
@@ -51,7 +55,149 @@ const FORCE_DOWNLOAD_EXT = new Set([
  */
 const SANDBOX_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
+const THUMB_DIR = path.join(repoRoot, ".runtime", "thumbs");
+const THUMB_MAX_CONCURRENT = 3;
+let thumbActive = 0;
+const thumbWaiters: Array<() => void> = [];
+const thumbInFlight = new Map<string, Promise<string | null>>();
+
+function acquireThumbSlot(): Promise<void> {
+  if (thumbActive < THUMB_MAX_CONCURRENT) {
+    thumbActive += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    thumbWaiters.push(() => {
+      thumbActive += 1;
+      resolve();
+    });
+  });
+}
+
+function releaseThumbSlot(): void {
+  thumbActive = Math.max(0, thumbActive - 1);
+  const next = thumbWaiters.shift();
+  if (next) next();
+}
+
+function resolveWhitelistedAbs(relPath: string): string | null {
+  const norm = path.posix.normalize(relPath.replace(/\\/g, "/")).replace(/^\/+/, "");
+  if (!norm || norm.includes("..")) return null;
+  const slash = norm.indexOf("/");
+  if (slash <= 0) return null;
+  const prefix = norm.slice(0, slash);
+  const baseDir = whitelist[prefix];
+  if (!baseDir) return null;
+  const sub = norm.slice(slash + 1);
+  if (!sub) return null;
+  return path.join(baseDir, ...sub.split("/"));
+}
+
+async function ensureVideoThumb(relPath: string): Promise<string | null> {
+  const abs = resolveWhitelistedAbs(relPath);
+  if (!abs) return null;
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(abs);
+  } catch {
+    return null;
+  }
+  if (!st.isFile()) return null;
+
+  const key = crypto
+    .createHash("sha1")
+    .update(`${relPath}:${st.mtimeMs}:${st.size}`)
+    .digest("hex");
+  const outAbs = path.join(THUMB_DIR, `${key}.jpg`);
+  if (fs.existsSync(outAbs)) return outAbs;
+
+  const pending = thumbInFlight.get(key);
+  if (pending) return pending;
+
+  const job = (async (): Promise<string | null> => {
+    await acquireThumbSlot();
+    try {
+      if (fs.existsSync(outAbs)) return outAbs;
+      fs.mkdirSync(THUMB_DIR, { recursive: true });
+      const tmpAbs = `${outAbs}.${process.pid}.tmp.jpg`;
+      const r = await execFileCaptureAll(
+        "ffmpeg",
+        ["-y", "-ss", "0.5", "-i", abs, "-vframes", "1", "-vf", "scale=400:-2", "-q:v", "6", tmpAbs],
+        { timeoutMs: 30_000 },
+      );
+      if (r.code === 0 && fs.existsSync(tmpAbs) && fs.statSync(tmpAbs).size > 200) {
+        fs.renameSync(tmpAbs, outAbs);
+        return outAbs;
+      }
+      try {
+        fs.rmSync(tmpAbs, { force: true });
+      } catch {
+        /* ignore */
+      }
+      return null;
+    } finally {
+      releaseThumbSlot();
+      thumbInFlight.delete(key);
+    }
+  })();
+
+  thumbInFlight.set(key, job);
+  return job;
+}
+
+// GET /media/_thumb?path=<relPath> — trích & cache thumbnail JPEG (400px) cho video
+router.get("/_thumb", async (req, res) => {
+  const rel = typeof req.query.path === "string" ? req.query.path.trim() : "";
+  if (!rel) {
+    res.status(400).end();
+    return;
+  }
+  const thumbAbs = await ensureVideoThumb(rel);
+  if (!thumbAbs) {
+    res.status(404).end();
+    return;
+  }
+  res.setHeader("Content-Type", "image/jpeg");
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.send(fs.readFileSync(thumbAbs));
+});
+
 for (const [prefix, dir] of Object.entries(whitelist)) {
+  if (prefix === "video-projects") {
+    router.use(`/${prefix}`, (req, res, next) => {
+      if (req.method !== "GET" || req.query.proxy !== "1") {
+        next();
+        return;
+      }
+      const sub = path.posix.normalize(req.path.replace(/\\/g, "/")).replace(/^\/+/, "");
+      const slash = sub.indexOf("/");
+      if (slash <= 0 || sub.includes("..")) {
+        next();
+        return;
+      }
+      const projectId = sub.slice(0, slash);
+      const relFromProject = sub.slice(slash + 1);
+      if (!isVideoAssetExt(relFromProject)) {
+        next();
+        return;
+      }
+      const proxyAbs = proxyAbsFor(projectId, relFromProject);
+      if (fs.existsSync(proxyAbs)) {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Content-Security-Policy", SANDBOX_CSP);
+        res.sendFile(proxyAbs, (err) => {
+          if (err && !res.headersSent) next();
+        });
+        return;
+      }
+      const origAbs = path.join(paths.videoProjectsDir, projectId, ...relFromProject.split("/"));
+      if (fs.existsSync(origAbs)) {
+        maybeCreateVideoProxy(projectId, relFromProject, origAbs);
+      }
+      next();
+    });
+  }
   router.use(
     `/${prefix}`,
     express.static(dir, {

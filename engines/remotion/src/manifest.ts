@@ -234,7 +234,7 @@ export const subtitleStyleSchema = z.looseObject({
   fontSizePx: z.number().positive().optional(),
   color: z.string().optional(),
   /** "none" vẫn đọc được nhờ text-shadow (không bao giờ để chữ trần trên footage sáng) */
-  backdrop: z.enum(["blur", "solid", "none"]).default("blur"),
+  backdrop: z.enum(["blur", "solid", "none", "sticker-hana"]).default("blur"),
   backdropColor: z.string().optional(),
   blurPx: z.number().min(0).default(20),
   bottomPx: z.number().min(0).optional(),

@@ -4,6 +4,7 @@ import {
   resolveSceneDurationInFrames,
   type Manifest,
 } from "./manifest";
+import { resolveSceneOverlaps } from "./duration";
 import { CaptionTrack } from "./components/CaptionTrack";
 import { HighlightTrack } from "./components/HighlightTrack";
 import { LayerTrack } from "./components/LayerTrack";
@@ -31,29 +32,43 @@ export const Assemble: React.FC<Manifest> = (manifest) => {
   const mediaSrc = useMediaSrc();
   const errorProps = useMediaErrorProps();
 
+  const durations = scenes.map((scene) => resolveSceneDurationInFrames(scene, fps));
+  const overlaps = resolveSceneOverlaps(
+    durations,
+    scenes.map((scene) => scene.transitionOverlap),
+  );
+
   let from = 0;
   const sequences = scenes.map((scene, index) => {
-    const duration = resolveSceneDurationInFrames(scene, fps);
+    const duration = durations[index];
     // Chuyển cảnh VÀO của scene này do scene LIỀN TRƯỚC quyết định (overlap +
     // kiểu); chuyển cảnh RA là của chính nó (chỉ khi có scene kế).
     const prev = index > 0 ? scenes[index - 1] : null;
+    const enterFrames = index > 0 ? overlaps[index - 1] : 0;
+    const exitFrames = index < scenes.length - 1 ? overlaps[index] : 0;
     const enter: TransitionSide | null = prev
-      ? { type: prev.transition?.type ?? "fade", frames: prev.transitionOverlap ?? 0 }
+      ? { type: prev.transition?.type ?? "fade", frames: enterFrames }
       : null;
     const exit: TransitionSide | null =
       index < scenes.length - 1
-        ? { type: scene.transition?.type ?? "fade", frames: scene.transitionOverlap ?? 0 }
+        ? { type: scene.transition?.type ?? "fade", frames: exitFrames }
         : null;
 
     const sequence = (
       <Sequence key={scene.id} from={from} durationInFrames={duration}>
         <Transition enter={enter} exit={exit} durationInFrames={duration}>
-          <SceneClip scene={scene} fps={fps} durationInFrames={duration} />
+          <SceneClip
+            scene={scene}
+            fps={fps}
+            durationInFrames={duration}
+            enterOverlapFrames={enterFrames}
+            exitOverlapFrames={exitFrames}
+          />
         </Transition>
       </Sequence>
     );
 
-    from += duration - (scene.transitionOverlap ?? 0);
+    from += duration - exitFrames;
     return sequence;
   });
 

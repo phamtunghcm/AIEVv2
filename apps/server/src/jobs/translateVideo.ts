@@ -36,6 +36,7 @@ import {
 } from "../translateVideoMeta.js";
 import { DEFAULT_TTS_VOICE, listVoices } from "../tts.js";
 import { listLocalVoices } from "../ttsLocal.js";
+import { listEdgeVoices } from "../ttsEdge.js";
 import type { TtsEngine, TtsVoice } from "../ttsTypes.js";
 import { ensureDir, nowIso, remotionCli, toRepoRel } from "../util.js";
 import { parseProgressLine, shortenStep } from "./progress.js";
@@ -375,6 +376,7 @@ function stageFile(srcAbs: string, dstAbs: string): void {
 async function loadVoiceCatalog(engine: TtsEngine): Promise<TtsVoice[]> {
   // `listVoices()` của Gemini KHÔNG bao giờ ném: mất mạng thì nó tự lùi về danh
   // sách tĩnh trong code. Chỉ engine offline mới thật sự có thể không có giọng nào.
+  if (engine === "edge") return listEdgeVoices();
   if (engine !== "vieneu") return listVoices();
   const voices: TtsVoice[] = await listLocalVoices().catch(() => []);
   if (voices.length === 0) {

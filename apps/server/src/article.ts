@@ -29,6 +29,8 @@ interface HarvestedMeta {
   canonicalUrl: string | null;
   leadImage: string | null;
   lang: string | null;
+  description: string | null;
+  ldBody: string | null;
 }
 
 /** Chuẩn hóa khoảng trắng, giữ nguyên dấu tiếng Việt (không normalize NFC/NFD, không bỏ dấu) */
@@ -108,6 +110,8 @@ interface LdArticle {
   image?: unknown;
   publisher?: { name?: unknown } | unknown;
   inLanguage?: unknown;
+  articleBody?: unknown;
+  description?: unknown;
 }
 
 /**
@@ -181,6 +185,11 @@ function harvestMeta(doc: AnyDocument, baseUrl: string): HarvestedMeta {
       textOrNull(doc.documentElement?.getAttribute("lang")) ??
       textOrNull(typeof ld?.inLanguage === "string" ? ld.inLanguage : null) ??
       textOrNull(metaContent(doc, 'meta[property="og:locale"]')),
+    description:
+      metaContent(doc, 'meta[property="og:description"]') ??
+      metaContent(doc, 'meta[name="description"]') ??
+      textOrNull(typeof ld?.description === "string" ? ld.description : null),
+    ldBody: textOrNull(typeof ld?.articleBody === "string" ? ld.articleBody : null),
   };
 }
 
@@ -273,8 +282,10 @@ function firstImageIn(contentHtml: string, baseUrl: string): string | null {
 
 /* ---------- Bóc bài ---------- */
 
-/** Dưới ngưỡng này thì coi như không bóc được - bài thật ngắn nhất đo được vẫn > 900 ký tự */
-const MIN_TEXT_CHARS = 500;
+/** Dưới ngưỡng này thì thử fallback sang JSON-LD / meta description trước khi báo lỗi */
+const MIN_TEXT_CHARS = 180;
+const BOT_WALL_RE =
+  /(are you a robot|verify you are human|just a moment\.\.\.|cf-browser-verification|access denied|enable javascript and cookies|sign in to continue)/i;
 
 function extractFailed(): HttpError {
   return new HttpError(
@@ -294,9 +305,10 @@ export function extractArticleFromHtml(html: string, baseUrl: string): Extracted
   // Thứ tự bắt buộc: metadata → kiểm tra readerable → parse. Readability sửa đổi
   // trực tiếp document (xóa script, gỡ node phụ), làm sau là làm trên xác.
   const meta = harvestMeta(document, baseUrl);
+  const rawBodyText = norm(document.body?.textContent);
   const readerable = isProbablyReaderable(document as unknown as Document, {
-    minContentLength: 140,
-    minScore: 20,
+    minContentLength: 100,
+    minScore: 15,
   });
 
   const article = new Readability(document as unknown as Document, {
@@ -305,20 +317,39 @@ export function extractArticleFromHtml(html: string, baseUrl: string): Extracted
   const contentHtml = article?.content || "";
   const text = norm(article?.textContent);
 
-  /**
-   * HAI tín hiệu, không phải một. Trang "Are you a robot?" của Bloomberg trả 200
-   * kèm hơn 500 ký tự chữ nên vượt qua ngưỡng độ dài, nhưng isProbablyReaderable
-   * thì trượt. Chỉ đủ ký tự KHÔNG có nghĩa là bóc được bài.
-   */
-  if (!readerable || text.length < MIN_TEXT_CHARS) throw extractFailed();
-
   const title =
     textOrNull(article?.title) ?? meta.title ?? textOrNull(document.title) ?? "Bài viết";
 
-  const blocks = cleanBlocks(toBlocks(contentHtml)).map((b) => b.text);
-  // vnexpress để tiêu đề bài ngay trong khối nội dung, Readability giữ lại nên
-  // block[0] trùng y hệt title - dựng ra sẽ thành hai scene đọc cùng một câu.
-  if (blocks.length > 1 && blocks[0] === title) blocks.shift();
+  let blocks: string[] = [];
+  if (readerable && text.length >= MIN_TEXT_CHARS) {
+    blocks = cleanBlocks(toBlocks(contentHtml)).map((b) => b.text);
+    if (blocks.length > 1 && blocks[0] === title) blocks.shift();
+  }
+
+  // Fallback 1: JSON-LD articleBody (các trang SPA / Next.js hay nhúng đầy đủ trong JSON-LD)
+  if (blocks.length === 0 && meta.ldBody && meta.ldBody.length >= 80) {
+    blocks = meta.ldBody
+      .split(/\n+|(?<=[.!?])\s+(?=[A-ZÀ-Ỹ])/)
+      .map((s) => norm(s))
+      .filter((s) => s.length >= 20);
+  }
+
+  // Fallback 2: Readability vẫn lấy được nội dung vừa (>= 180 ký tự) mà không phải trang chặn bot
+  if (blocks.length === 0 && text.length >= MIN_TEXT_CHARS && !BOT_WALL_RE.test(rawBodyText)) {
+    const rawBlocks = toBlocks(contentHtml).map((b) => b.text);
+    blocks = rawBlocks.length > 0 ? rawBlocks : [text];
+  }
+
+  // Fallback 3: Trang tham khảo ngắn / landing page / YouTube có og:description (>= 40 ký tự)
+  if (
+    blocks.length === 0 &&
+    meta.description &&
+    meta.description.length >= 40 &&
+    !BOT_WALL_RE.test(rawBodyText)
+  ) {
+    blocks = [meta.description];
+  }
+
   if (blocks.length === 0) throw extractFailed();
 
   return {

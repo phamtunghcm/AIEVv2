@@ -2,7 +2,7 @@
 // Không nằm trong bundle Remotion (không ai import) và bị loại khỏi tsc (tsconfig exclude).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { footageDurationFrames, rawSceneDurationFrames, sceneSpeedOf } from "./duration";
+import { footageDurationFrames, rawSceneDurationFrames, resolveSceneOverlaps, sceneSpeedOf } from "./duration";
 import { resolveSceneDurationInFrames, sceneSchema } from "./manifest";
 
 test("speed 1 = công thức cũ (làm tròn từng đầu)", () => {
@@ -44,4 +44,13 @@ test("rawSceneDurationFrames + resolveSceneDurationInFrames cùng kết quả", 
   assert.equal(resolveSceneDurationInFrames(sceneSchema.parse({ ...raw, durationInFrames: 45 }), 30), 45);
   // speed chỉ áp cho footage có from/to
   assert.equal(rawSceneDurationFrames({ srcImage: "assets/x.png", speed: 2 }, 30), null);
+});
+
+test("resolveSceneOverlaps: kẹp an toàn 3 scene ngắn liên tiếp (enter + exit <= dur)", () => {
+  // Scene giữa dài 15f, scene 1 overlap 12f → scene 2 chỉ còn tối đa 3f để overlap sang scene 3
+  assert.deepEqual(resolveSceneOverlaps([30, 15, 30], [12, 12, 10]), [12, 3, 0]);
+  // Bình thường không vượt quá → giữ nguyên, scene cuối luôn 0
+  assert.deepEqual(resolveSceneOverlaps([60, 60, 60], [15, 10, 5]), [15, 10, 0]);
+  // Scene 2 ngắn hơn overlap của scene 1 → kẹp theo next trước, phần còn lại = 0
+  assert.deepEqual(resolveSceneOverlaps([30, 8, 30], [15, 10, 0]), [8, 0, 0]);
 });

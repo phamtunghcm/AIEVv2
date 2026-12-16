@@ -1,5 +1,7 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { repoRoot } from "./config.js";
 import { addTokenUsage } from "./db.js";
 import { ffmpegSafeArgs } from "./ffmpegSafe.js";
 import { geminiApiKey } from "./gemini.js";
@@ -165,6 +167,33 @@ export function assertSttAvailable(provider: SttProvider): void {
   }
 }
 
+// ================================================================== STT Cache (SHA-256)
+
+const STT_CACHE_DIR = path.join(repoRoot, ".runtime", "stt-cache");
+
+function hashFileSha256(fileAbs: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash("sha256");
+    const stream = fs.createReadStream(fileAbs);
+    stream.on("data", (chunk) => h.update(chunk));
+    stream.on("end", () => resolve(h.digest("hex")));
+    stream.on("error", reject);
+  });
+}
+
+function sttCachePath(
+  sha256: string,
+  provider: SttProvider,
+  language: string,
+  diarize: boolean,
+): string {
+  const safeLang = language.replace(/[^a-zA-Z0-9_-]/g, "_");
+  return path.join(
+    STT_CACHE_DIR,
+    `${sha256}_${provider}_${safeLang}_${diarize ? "d1" : "d0"}.json`,
+  );
+}
+
 // ================================================================== Cổng chính
 
 export async function transcribeWith(input: TranscribeWithInput): Promise<SttResult> {
@@ -184,9 +213,69 @@ export async function transcribeWith(input: TranscribeWithInput): Promise<SttRes
   assertSttAvailable(input.provider);
   ensureDir(path.dirname(input.outJsonAbs));
 
-  if (input.provider === "local") return runLocal({ ...input, language }, log);
-  if (input.provider === "gemini") return runGemini({ ...input, language }, log);
-  return runSoniox({ ...input, language }, log);
+  const diarize = !!input.diarize;
+  let cacheFile: string | null = null;
+  try {
+    const sha256 = await hashFileSha256(input.videoAbs);
+    cacheFile = sttCachePath(sha256, input.provider, language, diarize);
+    if (fs.existsSync(cacheFile)) {
+      const raw = JSON.parse(fs.readFileSync(cacheFile, "utf8")) as {
+        transcript?: unknown;
+        language?: string;
+        durationSec?: number;
+        segments?: SttSegment[];
+        speakers?: string[];
+        diarized?: boolean;
+        wordTimestamps?: boolean;
+      };
+      if (raw && raw.transcript && typeof raw.transcript === "object" && Array.isArray(raw.segments)) {
+        fs.writeFileSync(input.outJsonAbs, JSON.stringify(raw.transcript, null, 2) + "\n", "utf8");
+        log(`[stt] Cache hit (${sha256.slice(0, 10)}) — dùng lại kết quả ${input.provider}, bỏ qua gọi lại API`);
+        return {
+          provider: input.provider,
+          language: raw.language || language,
+          durationSec: raw.durationSec ?? 0,
+          segments: raw.segments,
+          speakers: raw.speakers ?? [],
+          diarized: raw.diarized ?? false,
+          wordTimestamps: raw.wordTimestamps ?? false,
+          relPath: toRepoRel(input.outJsonAbs),
+        };
+      }
+    }
+  } catch {
+    // Lỗi đọc/hash cache không được chặn luồng STT chính
+  }
+
+  const result =
+    input.provider === "local"
+      ? await runLocal({ ...input, language }, log)
+      : input.provider === "gemini"
+        ? await runGemini({ ...input, language }, log)
+        : await runSoniox({ ...input, language }, log);
+
+  if (cacheFile && fs.existsSync(input.outJsonAbs)) {
+    try {
+      ensureDir(STT_CACHE_DIR);
+      const transcript = JSON.parse(fs.readFileSync(input.outJsonAbs, "utf8")) as unknown;
+      fs.writeFileSync(
+        cacheFile,
+        JSON.stringify({
+          transcript,
+          language: result.language,
+          durationSec: result.durationSec,
+          segments: result.segments,
+          speakers: result.speakers,
+          diarized: result.diarized,
+          wordTimestamps: result.wordTimestamps,
+        }),
+        "utf8",
+      );
+    } catch {
+      /* ignore cache write error */
+    }
+  }
+  return result;
 }
 
 // ================================================================== Provider: local

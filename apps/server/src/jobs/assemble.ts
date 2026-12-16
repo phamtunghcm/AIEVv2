@@ -172,18 +172,28 @@ export async function runAssemble(ctx: JobCtx): Promise<void> {
     const frameOf = (scene: SceneMeta): number | null =>
       sceneDurationFrames(scene as unknown as Record<string, unknown>, props.fps);
     const scenes = props.scenes ?? [];
+    let prevOverlap = 0;
     for (let i = 0; i < scenes.length; i++) {
       const overlap = scenes[i].transitionOverlap;
-      if (typeof overlap !== "number" || overlap <= 0) continue;
+      if (typeof overlap !== "number" || overlap <= 0) {
+        prevOverlap = 0;
+        continue;
+      }
       const cur = frameOf(scenes[i]);
       const next = i + 1 < scenes.length ? frameOf(scenes[i + 1]) : null;
-      if (cur === null || next === null) continue;
-      const limit = Math.max(0, Math.min(cur, next));
+      if (cur === null || next === null) {
+        prevOverlap = overlap;
+        continue;
+      }
+      const limit = Math.max(0, Math.min(Math.max(0, cur - prevOverlap), next));
       if (overlap > limit) {
         ctx.log(
           `[warn] Scene "${scenes[i].id}": transitionOverlap ${overlap} vượt thời lượng scene liền kề - kẹp về ${limit}`,
         );
         scenes[i].transitionOverlap = limit;
+        prevOverlap = limit;
+      } else {
+        prevOverlap = overlap;
       }
     }
   }
@@ -299,6 +309,10 @@ export async function runAssemble(ctx: JobCtx): Promise<void> {
     "Assemble",
     `--props=${propsAbs}`,
     `--output=${outAbs}`,
+    "--pixel-format",
+    "yuv420p",
+    "--audio-codec",
+    "aac",
     ...remotionSpeedArgs(),
     ...(draft ? ["--crf", "28", "--x264-preset", "veryfast"] : []),
   ];
@@ -321,6 +335,20 @@ export async function runAssemble(ctx: JobCtx): Promise<void> {
     freshMeta.output = outputRel;
     writeMeta(projectId, freshMeta);
     ctx.log(`[meta] Cập nhật status=done, output=${outputRel}`);
+
+    // Nếu người dùng cấu hình EXPORT_EXTRA_DIR (vd thư mục thành phẩm trên Google Drive),
+    // tự động chép thêm 1 bản thành phẩm vào đó (vẫn giữ bản local trong outputs/).
+    const extraDir = process.env.EXPORT_EXTRA_DIR?.trim();
+    if (extraDir) {
+      try {
+        ensureDir(extraDir);
+        const extraDest = path.join(extraDir, outName);
+        fs.copyFileSync(outAbs, extraDest);
+        ctx.log(`[export] Đã lưu bản thành phẩm vào ${extraDest}`);
+      } catch (err) {
+        ctx.log(`[warn] Không chép được bản thành phẩm sang ${extraDir}: ${String(err)}`);
+      }
+    }
   }
 }
 

@@ -9,6 +9,7 @@ import {
   TTS_LANGUAGES,
 } from "../tts.js";
 import { listLocalVoices, probeLocalEngine, synthLocalPreviewWav } from "../ttsLocal.js";
+import { listEdgeVoices, probeEdgeEngine, synthEdgePreviewWav } from "../ttsEdge.js";
 import { normTtsSpeed } from "../textToVideoMeta.js";
 import {
   isTtsEngine,
@@ -102,26 +103,35 @@ router.get("/models", async (_req, res) => {
  */
 router.get("/engines", async (req, res) => {
   const local = await probeLocalEngine(req.query.refresh === "1");
+  const edge = probeEdgeEngine();
   const hasKey = Boolean(geminiApiKey());
   res.json(
     TTS_ENGINES.map((engine) =>
-      engine === "gemini"
+      engine === "edge"
         ? {
             engine,
-            available: hasKey,
-            // Gemini KHÔNG nhân bản giọng: API chỉ nhận 30 tên giọng dựng sẵn,
-            // không có đường đưa mẫu ghi âm vào.
+            available: edge.available,
             canClone: false,
-            reason: hasKey ? null : "NO_GEMINI_KEY",
-            detail: hasKey ? "GEMINI_API_KEY đã có trong .env" : "",
+            reason: edge.reason,
+            detail: edge.detail,
           }
-        : {
-            engine,
-            available: local.available,
-            canClone: local.canClone,
-            reason: local.reason,
-            detail: local.detail,
-          },
+        : engine === "gemini"
+          ? {
+              engine,
+              available: hasKey,
+              // Gemini KHÔNG nhân bản giọng: API chỉ nhận 30 tên giọng dựng sẵn,
+              // không có đường đưa mẫu ghi âm vào.
+              canClone: false,
+              reason: hasKey ? null : "NO_GEMINI_KEY",
+              detail: hasKey ? "GEMINI_API_KEY đã có trong .env" : "",
+            }
+          : {
+              engine,
+              available: local.available,
+              canClone: local.canClone,
+              reason: local.reason,
+              detail: local.detail,
+            },
     ),
   );
 });
@@ -146,6 +156,9 @@ router.get("/voices", async (req, res) => {
   const engine = want as TtsEngine | undefined;
 
   const jobs: Array<Promise<TtsVoice[]>> = [];
+  if (!engine || engine === "edge") {
+    jobs.push(Promise.resolve(listEdgeVoices()));
+  }
   if (!engine || engine === "gemini") {
     jobs.push(listVoices().catch(() => [] as TtsVoice[]));
   }
@@ -216,15 +229,17 @@ router.post("/preview", async (req, res) => {
   if (engine === "gemini") checkPreviewRate();
 
   const synth =
-    engine === "vieneu"
-      ? await synthLocalPreviewWav({ text, voice })
-      : await synthPreviewWav({
-          text,
-          voice: voice || DEFAULT_TTS_VOICE,
-          model,
-          style,
-          language,
-        });
+    engine === "edge"
+      ? await synthEdgePreviewWav({ text, voice })
+      : engine === "vieneu"
+        ? await synthLocalPreviewWav({ text, voice })
+        : await synthPreviewWav({
+            text,
+            voice: voice || DEFAULT_TTS_VOICE,
+            model,
+            style,
+            language,
+          });
 
   // Áp ĐÚNG tốc độ đang chọn: nghe thử là để biết trước thứ sắp nhận được, mà
   // đọc ở tốc độ gốc rồi bảo "lúc dựng sẽ nhanh hơn" thì người dùng không đánh

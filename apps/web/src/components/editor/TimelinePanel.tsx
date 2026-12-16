@@ -539,7 +539,7 @@ export function TimelinePanel({
     if (sel.kind === "scene") {
       if (drag.mode === "trim-start" || drag.mode === "trim-end") {
         const edge = drag.mode === "trim-start" ? "start" : "end";
-        return (origin) => trimScene(origin, drag.sceneIndex, edge, delta, editor.ops);
+        return (origin) => trimScene(origin, drag.sceneIndex, edge, delta, editor.ops, locks);
       }
       return null;
     }

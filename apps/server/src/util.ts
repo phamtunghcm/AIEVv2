@@ -196,15 +196,38 @@ export function fileInfoOf(absPath: string): FileInfo {
   };
 }
 
-/** Liệt kê file (đệ quy) trong một thư mục; thư mục không tồn tại → [] */
+/** Liệt kê file (đệ quy, hỗ trợ symlink an toàn chống vòng lặp) trong một thư mục; thư mục không tồn tại → [] */
 export function listFilesRecursive(absDir: string): FileInfo[] {
   if (!fs.existsSync(absDir)) return [];
   const out: FileInfo[] = [];
+  const visited = new Set<string>();
   const walk = (dir: string) => {
+    let dirStat: fs.Stats;
+    try {
+      dirStat = fs.statSync(dir);
+    } catch {
+      return;
+    }
+    const key = `${dirStat.dev}:${dirStat.ino}`;
+    if (visited.has(key)) return;
+    visited.add(key);
+
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
       const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(abs);
-      else if (entry.isFile()) out.push(fileInfoOf(abs));
+      if (entry.isDirectory()) {
+        walk(abs);
+      } else if (entry.isFile()) {
+        out.push(fileInfoOf(abs));
+      } else if (entry.isSymbolicLink()) {
+        try {
+          const st = fs.statSync(abs);
+          if (st.isDirectory()) walk(abs);
+          else if (st.isFile()) out.push(fileInfoOf(abs));
+        } catch {
+          /* bỏ qua symlink hỏng */
+        }
+      }
     }
   };
   walk(absDir);

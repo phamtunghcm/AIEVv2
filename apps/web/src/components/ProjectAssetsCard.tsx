@@ -365,11 +365,11 @@ export function ProjectAssetsCard({
         for (const f of files) {
           try {
             await uploadAsset(f, "project", projectId);
+            onChanged();
           } catch (e) {
             errors.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`);
           }
         }
-        onChanged();
         if (errors.length > 0) setError(errors.join(" · "));
       } finally {
         setUploading(false);

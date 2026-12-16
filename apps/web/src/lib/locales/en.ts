@@ -29,6 +29,9 @@ export const en: Record<string, string> = {
 
   // ===== Navigation (Shell) =====
   "nav.dashboard": "Dashboard",
+  "nav.group.workspace": "Workspace",
+  "nav.group.ai-tools": "AI Tools",
+  "nav.group.library": "Library & System",
   "nav.projects": "Videos Project",
   "nav.images": "Images Project",
   "nav.styles": "Style Design",
@@ -210,6 +213,12 @@ export const en: Record<string, string> = {
 
   // ===== Dashboard =====
   "dash.subtitle": "Overview of the video editing system",
+  "dash.quick.new-project": "New Video Project",
+  "dash.quick.new-project-sub": "Upload multiple clips & edit with AI",
+  "dash.quick.auto-cut": "Quick Auto-Cut",
+  "dash.quick.auto-cut-sub": "Split long video into short clips",
+  "dash.quick.text-to-video": "Text to Video",
+  "dash.quick.text-to-video-sub": "Turn script or article into video",
   "dash.job.scene-draft": "Render scene (draft)",
   "dash.job.scene-final": "Render scene (final)",
   "dash.job.assemble-draft": "Assemble (draft)",
@@ -2016,6 +2025,9 @@ export const en: Record<string, string> = {
     "No GEMINI_API_KEY in the .env file at the repo root. Get a key at aistudio.google.com/apikey, then restart the server.",
   "ttv.voice.engine.why.NO_PYTHON":
     "No suitable Python was found on this machine. Install Python 3.11 to 3.14 and try again.",
+  "ttv.voice.engine.edge": "Flow Neural (Free)",
+  "ttv.voice.engine.edge-desc": "20 expressive Vietnamese & multilingual voices (Google Flow style) · $0 API",
+  "ttv.voice.engine.why.NO_EDGE_TTS": "Flow Neural engine (.runtime/edge-tts-venv) is not installed.",
   "ttv.voice.engine.why.NO_VIENEU":
     "The offline voice package is not installed. Run `pip install vieneu`, then press Check again.",
   "ttv.voice.engine.why.NO_TORCH":
@@ -2886,6 +2898,7 @@ export const en: Record<string, string> = {
   "editor.transport.next-frame": "Forward 1 frame (→)",
   "editor.transport.play": "Play (Space)",
   "editor.transport.pause": "Pause (Space)",
+  "editor.transport.safe-zone": "TikTok / Reels safe-zone guide",
   "editor.timeline.title": "Timeline",
   "editor.timeline.length": "Length {time}",
   "editor.timeline.snap-hint": "Drag to move, drag edges to trim · hold Alt to disable snapping",
@@ -3067,6 +3080,7 @@ export const en: Record<string, string> = {
   "editor.keys.col-keys": "Keys",
   "editor.keys.col-action": "Action",
   "editor.keys.play": "Play / pause",
+  "editor.keys.shuttle": "Shuttle reverse / pause / fast-forward (1.5×–4×)",
   "editor.keys.frame": "Back / forward 1 frame",
   "editor.keys.second": "Back / forward 1 second",
   "editor.keys.home-end": "Go to start / end",

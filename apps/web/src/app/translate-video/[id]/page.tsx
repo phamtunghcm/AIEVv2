@@ -453,12 +453,14 @@ const DUB_GENDER_LABEL_KEY: Record<TtsGender, string> = {
 };
 
 const DUB_ENGINE_LABEL_KEY: Record<TtsEngine, string> = {
+  edge: "ttv.voice.engine.edge",
   gemini: "ttv.voice.engine.gemini",
   vieneu: "ttv.voice.engine.vieneu",
 };
 
 /** Đám mây vs con chip - nói ngay "chạy ở đâu" trước khi đọc chữ. */
 const DUB_ENGINE_ICON: Record<TtsEngine, typeof Cloud> = {
+  edge: Cloud,
   gemini: Cloud,
   vieneu: Cpu,
 };
@@ -509,7 +511,8 @@ function DubSettingsCard({
   onChange: (patch: Partial<DubSettings>, immediate?: boolean) => void;
 }) {
   const { t, tf } = useT();
-  const engine = dub.engine === "vieneu" ? "vieneu" : "gemini";
+  const engine: TtsEngine =
+    dub.engine === "vieneu" ? "vieneu" : dub.engine === "gemini" ? "gemini" : "edge";
 
   const [engines, setEngines] = useState<TtsEngineStatus[] | null>(null);
   const [voices, setVoices] = useState<TtsVoice[] | null>(null);
@@ -1536,7 +1539,7 @@ export default function TranslateVideoDetailPage() {
   }px · ${t(`tv.backdrop.${subtitleStyle.backdrop}`)}`;
   const resultSummary = session.outputFile ?? statusLabel;
   const dubSummary = [
-    t(DUB_ENGINE_LABEL_KEY[dub.engine === "vieneu" ? "vieneu" : "gemini"]),
+    t(DUB_ENGINE_LABEL_KEY[dub.engine === "vieneu" ? "vieneu" : dub.engine === "gemini" ? "gemini" : "edge"]),
     speakers.length > 0
       ? tf("tv.dub.speaker-count", { n: speakers.length })
       : t("tv.dub.all-speakers"),

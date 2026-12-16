@@ -16,6 +16,7 @@
  */
 
 import {
+  AlertTriangle,
   BringToFront,
   Copy,
   CopyCheck,
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { defaultFontSizePx, LAYER_DEFAULTS } from "@engine/layerGeometry";
+import { checkBrandGuard } from "./brandGuard";
 import { CUE_SCALE_MAX, CUE_SCALE_MIN } from "@engine/manifest";
 import { Badge } from "@/components/Badge";
 import { Banner } from "@/components/Banner";
@@ -888,6 +890,24 @@ function CaptionSentenceField({ index, cue, idPrefix }: { index: number; cue: Ti
   );
 }
 
+function BrandGuardAlert({ text }: { text: string }) {
+  const issues = checkBrandGuard(text);
+  if (issues.length === 0) return null;
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-[var(--danger)] bg-[var(--danger-bg)] px-3 py-2 text-meta text-[var(--danger)]"
+    >
+      <AlertTriangle size={14} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden />
+      <ul className="space-y-0.5">
+        {issues.map((issue, idx) => (
+          <li key={idx}>{issue.message}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function CaptionForm({ index, cue }: { index: number; cue: TimelineCaptionCue }) {
   const { t, tf } = useT();
   const { fps, edit } = useEditor();
@@ -911,6 +931,7 @@ function CaptionForm({ index, cue }: { index: number; cue: TimelineCaptionCue })
   return (
     <>
       <CaptionSentenceField index={index} cue={cue} idPrefix={id} />
+      <BrandGuardAlert text={cue.words.map((w) => w.text).join(" ")} />
       <CueTimingFields
         kind="captions"
         index={index}
@@ -1051,6 +1072,7 @@ function SubtitleForm({
         value={cue.text}
         onCommit={(text) => edit((tl) => patchSubtitle(tl, index, { text }), typing(`subtitles:${index}:text`))}
       />
+      <BrandGuardAlert text={cue.text} />
       <CueTimingFields
         kind="subtitles"
         index={index}
@@ -1095,6 +1117,7 @@ function SubtitleForm({
               { value: "blur", label: t("tv.backdrop.blur") },
               { value: "solid", label: t("tv.backdrop.solid") },
               { value: "none", label: t("tv.backdrop.none") },
+              { value: "sticker-hana", label: "Sticker HANA" },
             ]}
           />
         </Field>
@@ -1464,6 +1487,9 @@ const COLOR_PRESETS = [
   "moody",
   "pastel",
   "den-trang",
+  "hana-clean",
+  "hana-golden",
+  "hana-warm-lift",
 ] as const;
 
 function usePresetLabel(): (id: string) => string {
@@ -1483,6 +1509,9 @@ function usePresetLabel(): (id: string) => string {
     moody: t("editor.inspector2.preset.moody"),
     pastel: t("editor.inspector2.preset.pastel"),
     "den-trang": t("editor.inspector2.preset.den-trang"),
+    "hana-clean": "HANA Clean",
+    "hana-golden": "HANA Golden",
+    "hana-warm-lift": "HANA Warm Lift",
   };
   return (id) => labels[id] ?? id;
 }

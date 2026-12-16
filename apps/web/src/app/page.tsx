@@ -7,10 +7,13 @@ import {
   BarChart3,
   Clapperboard,
   Coins,
+  FileText,
   Film,
   ListVideo,
   MessagesSquare,
   Play,
+  PlusCircle,
+  Scissors,
   Sparkles,
   X,
 } from "lucide-react";
@@ -460,6 +463,46 @@ export default function DashboardPage() {
         hint={{ titleKey: "help.dashboard.title", bodyKey: "help.dashboard.body" }}
         subtitle={t("dash.subtitle")}
       />
+
+      {/* Quick Actions — giúp người dùng bắt đầu tạo video ngay từ Dashboard */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <Link
+          href="/projects"
+          className="card flex items-center gap-3 p-4 transition-colors duration-150 hover:border-[var(--primary)]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius)] bg-[var(--primary-soft)] text-[var(--primary)]">
+            <PlusCircle size={20} strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{t("dash.quick.new-project")}</span>
+            <span className="block truncate text-meta text-[var(--text-muted)]">{t("dash.quick.new-project-sub")}</span>
+          </span>
+        </Link>
+        <Link
+          href="/auto-cut"
+          className="card flex items-center gap-3 p-4 transition-colors duration-150 hover:border-[var(--primary)]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius)] bg-[var(--primary-soft)] text-[var(--primary)]">
+            <Scissors size={20} strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{t("dash.quick.auto-cut")}</span>
+            <span className="block truncate text-meta text-[var(--text-muted)]">{t("dash.quick.auto-cut-sub")}</span>
+          </span>
+        </Link>
+        <Link
+          href="/text-to-video"
+          className="card flex items-center gap-3 p-4 transition-colors duration-150 hover:border-[var(--primary)]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius)] bg-[var(--primary-soft)] text-[var(--primary)]">
+            <FileText size={20} strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{t("dash.quick.text-to-video")}</span>
+            <span className="block truncate text-meta text-[var(--text-muted)]">{t("dash.quick.text-to-video-sub")}</span>
+          </span>
+        </Link>
+      </div>
 
       {error && (
         <ErrorBanner message={t("dash.load-error")} detail={error} />

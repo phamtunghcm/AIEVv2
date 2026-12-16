@@ -67,3 +67,33 @@ export const rawSceneDurationFrames = (
   }
   return null;
 };
+
+/**
+ * Kẹp mảng `transitionOverlap` an toàn cho chuỗi scene liên tiếp:
+ * ngoài `overlap(i) <= min(dur(i), dur(i+1))`, còn đảm bảo tổng chồng lấn
+ * vào + ra của scene `i` không vượt quá độ dài của chính nó (`prevOverlap +
+ * overlap(i) <= dur(i)`), tránh 3 scene chồng lên nhau cùng lúc khi ghép
+ * nhiều clip ngắn. Scene cuối luôn trả 0.
+ */
+export const resolveSceneOverlaps = (
+  durations: readonly (number | null)[],
+  rawOverlaps: readonly (number | undefined)[],
+): number[] => {
+  const n = durations.length;
+  const out: number[] = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i += 1) {
+    const raw = rawOverlaps[i];
+    if (typeof raw !== "number" || !(raw > 0)) continue;
+    const cur = durations[i];
+    const next = durations[i + 1];
+    if (cur === null || next === null) {
+      out[i] = raw;
+      continue;
+    }
+    const prevOverlap = i > 0 ? out[i - 1] : 0;
+    const maxForCur = Math.max(0, cur - prevOverlap);
+    const limit = Math.max(0, Math.min(maxForCur, next));
+    out[i] = Math.min(raw, limit);
+  }
+  return out;
+};

@@ -14,14 +14,14 @@
  * chọn theo máy và theo túi tiền, không phải để trang trí.
  */
 
-export type TtsEngine = "gemini" | "vieneu";
+export type TtsEngine = "edge" | "gemini" | "vieneu";
 
-export const TTS_ENGINES: TtsEngine[] = ["gemini", "vieneu"];
+export const TTS_ENGINES: TtsEngine[] = ["edge", "gemini", "vieneu"];
 
-export const DEFAULT_TTS_ENGINE: TtsEngine = "gemini";
+export const DEFAULT_TTS_ENGINE: TtsEngine = "edge";
 
 export function isTtsEngine(v: unknown): v is TtsEngine {
-  return v === "gemini" || v === "vieneu";
+  return v === "edge" || v === "gemini" || v === "vieneu";
 }
 
 /**

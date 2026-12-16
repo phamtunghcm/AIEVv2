@@ -138,7 +138,9 @@ export const SceneClip: React.FC<{
   fps: number;
   /** Độ dài scene (frame) - cho fade âm ra; bỏ trống = không fade ra */
   durationInFrames?: number;
-}> = ({ scene, fps, durationInFrames }) => {
+  enterOverlapFrames?: number;
+  exitOverlapFrames?: number;
+}> = ({ scene, fps, durationInFrames, enterOverlapFrames = 0, exitOverlapFrames = 0 }) => {
   const mediaSrc = useMediaSrc();
   const errorProps = useMediaErrorProps();
   const mediaStyle = mediaStyleOf(scene);
@@ -163,13 +165,23 @@ export const SceneClip: React.FC<{
     // phép quy đổi này cho speed < 1).
     const endAt = scene.to != null ? Math.round(scene.to * fps) : undefined;
     const baseVolume = scene.volume ?? 1;
-    const hasFade = (scene.fadeInSec ?? 0) > 0 || (scene.fadeOutSec ?? 0) > 0;
+    // Khi có transitionOverlap giữa 2 clip, tự động crossfade âm thanh theo đúng
+    // độ dài overlap (vẫn tôn trọng fadeInSec/fadeOutSec nếu người dùng đặt lớn hơn).
+    const effectiveFadeInSec = Math.max(
+      scene.fadeInSec ?? 0,
+      enterOverlapFrames > 0 ? enterOverlapFrames / fps : 0,
+    );
+    const effectiveFadeOutSec = Math.max(
+      scene.fadeOutSec ?? 0,
+      exitOverlapFrames > 0 ? exitOverlapFrames / fps : 0,
+    );
+    const hasFade = effectiveFadeInSec > 0 || effectiveFadeOutSec > 0;
     // Callback nhận frame tính từ đầu scene (Remotion trừ sẵn startFrom).
-    // Không khai volume/fade → không truyền gì, giống hệt trước.
+    // Không khai volume/fade và không có overlap → không truyền gì, giống hệt trước.
     const volume = hasFade
       ? (f: number) =>
           baseVolume *
-          fadeEnvelope(f, durationInFrames ?? Infinity, fps, scene.fadeInSec, scene.fadeOutSec)
+          fadeEnvelope(f, durationInFrames ?? Infinity, fps, effectiveFadeInSec, effectiveFadeOutSec)
       : scene.volume !== undefined
         ? baseVolume
         : undefined;

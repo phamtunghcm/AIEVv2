@@ -195,16 +195,20 @@ export function AutoCutCreateModal({
   });
 
   async function onPickFile(list: FileList | null) {
-    const file = list?.[0];
-    if (!file || uploading) return;
+    const files = list ? Array.from(list) : [];
+    if (files.length === 0 || uploading) return;
     setUploading(true);
     setUploadError(null);
     setUploadPct(0);
     try {
-      const info = await uploadAsset(file, "imports");
-      await loadSources();
+      let lastRel = "";
+      for (const file of files) {
+        const info = await uploadAsset(file, "imports");
+        lastRel = info.relPath;
+        await loadSources();
+      }
       // Tự chọn file vừa tải - người dùng không phải đi tìm lại trong danh sách
-      setSourceRel(info.relPath);
+      if (lastRel) setSourceRel(lastRel);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -354,6 +358,7 @@ export function AutoCutCreateModal({
           <input
             ref={fileInput}
             type="file"
+            multiple
             accept="video/*"
             className="hidden"
             onChange={(e) => onPickFile(e.target.files)}

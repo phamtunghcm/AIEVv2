@@ -43,6 +43,7 @@ import { Segmented } from "@/components/Segmented";
 import { Skeleton } from "@/components/Skeleton";
 import { Toolbar } from "@/components/Toolbar";
 import {
+  getAssets,
   getLibraryMusic,
   getLibrarySfx,
   getMediaInfo,
@@ -55,13 +56,15 @@ import {
 import { useT } from "@/lib/i18n";
 import { dropTracksOf, projectRelPath, writeDragData, type DropTrack, type LibraryItem } from "./library";
 
-type Tab = "project" | "sfx" | "music" | "ai";
+type Tab = "project" | "imports" | "sfx" | "music" | "ai";
 
 /** Loại file nút "Tải lên" mở ra - đúng nhóm server nhận cho media của timeline. */
 const UPLOAD_ACCEPT = "video/*,image/*,audio/*,.mkv,.m4v,.avif,.flac";
 
 export const libraryItemKey = (item: LibraryItem): string =>
-  item.source === "project" ? `project:${item.relPath}` : `${item.source}:${item.file}`;
+  item.source === "project" || item.source === "imports"
+    ? `${item.source}:${item.relPath}`
+    : `${item.source}:${item.file}`;
 
 function fmtDuration(sec: number | null | undefined): string | null {
   if (typeof sec !== "number" || !Number.isFinite(sec) || sec <= 0) return null;
@@ -127,6 +130,7 @@ export function LibraryPanel({
   // ---- dữ liệu (mỗi tab tải khi mở lần đầu)
   const [assets, setAssets] = useState<FileInfo[] | null>(null);
   const [assetsError, setAssetsError] = useState<string | null>(null);
+  const [imports, setImports] = useState<FileInfo[] | null>(null);
   const [durations, setDurations] = useState<Record<string, number | null>>({});
   const [sfx, setSfx] = useState<ApiLibraryItem[] | null>(null);
   const [music, setMusic] = useState<ApiLibraryItem[] | null>(null);
@@ -184,10 +188,16 @@ export function LibraryPanel({
     void Promise.all([worker(), worker(), worker(), worker()]);
   }, [assets, projectId]);
 
-  const loadLibrary = useCallback(async (which: "sfx" | "music") => {
+  const loadLibrary = useCallback(async (which: "imports" | "sfx" | "music") => {
     try {
-      if (which === "sfx") setSfx(await getLibrarySfx());
-      else setMusic(await getLibraryMusic());
+      if (which === "imports") {
+        const list = await getAssets("imports");
+        setImports(list.filter((f) => f.kind === "video" || f.kind === "image" || f.kind === "audio"));
+      } else if (which === "sfx") {
+        setSfx(await getLibrarySfx());
+      } else {
+        setMusic(await getLibraryMusic());
+      }
       setLibError((e) => (e?.tab === which ? null : e));
     } catch (err) {
       setLibError({ tab: which, message: err instanceof Error ? err.message : String(err) });
@@ -199,9 +209,10 @@ export function LibraryPanel({
 
   useEffect(() => {
     if (collapsed) return;
+    if (tab === "imports" && imports === null) void loadLibrary("imports");
     if (tab === "sfx" && sfx === null) void loadLibrary("sfx");
     if (tab === "music" && music === null) void loadLibrary("music");
-  }, [collapsed, tab, sfx, music, loadLibrary]);
+  }, [collapsed, tab, imports, sfx, music, loadLibrary]);
 
   // ---- nghe thử: một <audio> dùng chung
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -268,6 +279,31 @@ export function LibraryPanel({
   const rows: Row[] | null = useMemo(() => {
     const match = (...parts: string[]) => !q || parts.some((p) => fold(p).includes(q));
     if (tab === "ai") return [];
+    if (tab === "imports") {
+      if (!imports) return null;
+      return imports
+        .filter((f) => match(f.name, f.relPath))
+        .map((f) => {
+          const kind = f.kind === "video" ? "video" : f.kind === "image" ? "image" : "audio";
+          const item: LibraryItem = { source: "imports", kind, relPath: f.relPath, name: f.name };
+          const dir = f.relPath.replace(/^imports\//, "").split("/").slice(0, -1).join("/");
+          const kindLabel =
+            kind === "video"
+              ? t("editor.library.kind-video")
+              : kind === "image"
+                ? t("editor.library.kind-image")
+                : t("editor.library.kind-audio");
+          return {
+            item,
+            key: libraryItemKey(item),
+            icon: kind === "video" ? Video : kind === "image" ? ImageIcon : AudioLines,
+            title: f.name,
+            meta: [kindLabel, dir || null].filter(Boolean).join(" · "),
+            audioUrl: kind === "audio" ? mediaUrl(encodeMediaPath(f.relPath)) : null,
+            preview: f,
+          };
+        });
+    }
     if (tab === "project") {
       if (!assets) return null;
       return assets
@@ -319,7 +355,7 @@ export function LibraryPanel({
           preview: { name: e.description || e.file, relPath: rel, size: 0, mtime: "", kind: "audio" },
         };
       });
-  }, [tab, assets, sfx, music, q, tag, durations, projectId, t]);
+  }, [tab, assets, imports, sfx, music, q, tag, durations, projectId, t]);
 
   // ---------------------------------------------------------------- vẽ
 
@@ -520,6 +556,7 @@ export function LibraryPanel({
         }}
         options={[
           { value: "project", label: t("editor.library.tab-project") },
+          { value: "imports", label: "Drive" },
           { value: "sfx", label: t("editor.library.tab-sfx") },
           { value: "music", label: t("editor.library.tab-music") },
           ...(aiPanel ? [{ value: "ai" as const, label: t("editor.library.tab-ai") }] : []),

@@ -9,6 +9,7 @@ import {
   TTS_CHUNK_SAFE_MIN_CHARS,
 } from "./textToVideoMeta.js";
 import { synthLocalChunkWav } from "./ttsLocal.js";
+import { synthEdgeChunkWav } from "./ttsEdge.js";
 import type { TtsEngine, TtsGender, TtsVoice } from "./ttsTypes.js";
 import { HttpError, ensureDir, execFileCaptureAll } from "./util.js";
 
@@ -1013,19 +1014,25 @@ export async function synthScript(input: {
     const wavName = `part-${idx}.wav`;
     const wavAbs = path.join(input.workDir, wavName);
 
-    if (input.engine === "vieneu") {
-      // Engine trên máy đã trả thẳng WAV 48kHz mono (đúng OUT_SAMPLE_RATE) nên
-      // không phải dựng header hay đổi tần số - nhưng VẪN đi qua TRIM_FILTER
-      // như đường Gemini: mọi engine đều để lại chút lặng ở hai đầu, mà chỗ nối
-      // hở nửa giây thì nghe rõ hơn bất kỳ khác biệt chất giọng nào.
+    if (input.engine === "vieneu" || input.engine === "edge") {
+      // Engine trên máy / Flow Neural trả thẳng WAV 48kHz mono (đúng OUT_SAMPLE_RATE)
+      // nhưng VẪN đi qua TRIM_FILTER như đường Gemini để cắt khoảng lặng hai đầu.
       const rawWavAbs = path.join(input.workDir, `raw-${idx}.wav`);
-      await synthLocalChunkWav({
-        text: chunks[i],
-        voice: input.voice,
-        outWavAbs: rawWavAbs,
-        onLog: input.onLog,
-        isCanceled: input.isCanceled,
-      });
+      if (input.engine === "edge") {
+        await synthEdgeChunkWav({
+          text: chunks[i],
+          voice: input.voice,
+          outWavAbs: rawWavAbs,
+        });
+      } else {
+        await synthLocalChunkWav({
+          text: chunks[i],
+          voice: input.voice,
+          outWavAbs: rawWavAbs,
+          onLog: input.onLog,
+          isCanceled: input.isCanceled,
+        });
+      }
       await runFfmpeg(
         [
           "-i",
@@ -1134,7 +1141,7 @@ export async function synthScript(input: {
     let tol = VOICE_DRIFT_TOLERANCE;
     if (m > 0 && !uniform) {
       const catalogF0 =
-        input.engine === "vieneu"
+        input.engine === "vieneu" || input.engine === "edge"
           ? 0
           : VOICE_CATALOG.find(
               (v) => v.name.toLowerCase() === input.voice.toLowerCase(),
