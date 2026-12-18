@@ -4554,3 +4554,92 @@ export const startEditorHandoff = (
     /** Revision `ai-before` cho nút "Hoàn tác" - null = server không chụp được */
     beforeRev: string | null;
   }>(`${projectPath(projectId)}/editor/handoff`, body);
+
+// ============ ViralCrawl & Online Library (Real Backend) ============
+
+export interface CrawlPlatformInfo {
+  id: string;
+  name: string;
+  searchSupported: boolean;
+  urlSupported: boolean;
+  needsCookie?: boolean;
+}
+
+export interface CrawlStatus {
+  ytDlpAvailable: boolean;
+  version: string | null;
+  platforms: CrawlPlatformInfo[];
+}
+
+export interface CrawlVideoItem {
+  id: string;
+  platform: string;
+  title: string;
+  url: string;
+  duration: number | null;
+  viewCount: number | null;
+  uploader: string | null;
+  thumbnail: string | null;
+}
+
+export const getCrawlStatus = () => request<CrawlStatus>("/crawl/status");
+
+export const searchCrawlVideos = (body: {
+  platform: string;
+  query: string;
+  limit?: number;
+  useBrowserCookies?: boolean;
+}) =>
+  post<{ platform: string; count: number; items: CrawlVideoItem[] }>(
+    "/crawl/search",
+    body
+  );
+
+export const downloadCrawlVideo = (body: {
+  url: string;
+  projectId?: string;
+  useBrowserCookies?: boolean;
+}) =>
+  post<{
+    ok: boolean;
+    fileName: string;
+    relPath: string;
+    sizeBytes: number;
+    projectId: string | null;
+  }>("/crawl/download", body);
+
+export interface OnlineLibraryItem {
+  id: string;
+  category: "audio" | "sfx" | "video" | "image";
+  title: string;
+  source: string;
+  previewUrl: string;
+  downloadUrl: string;
+  ext: string;
+  durationSec: number | null;
+}
+
+export const searchOnlineLibrary = (body: {
+  category: "audio" | "sfx" | "video" | "image";
+  query: string;
+  limit?: number;
+}) =>
+  post<{ category: string; query: string; count: number; items: OnlineLibraryItem[] }>(
+    "/online-library/search",
+    body
+  );
+
+export const downloadOnlineLibraryItem = (body: {
+  downloadUrl: string;
+  title: string;
+  category: string;
+  ext: string;
+  projectId?: string;
+}) =>
+  post<{
+    ok: boolean;
+    fileName: string;
+    relPath: string;
+    sizeBytes: number;
+    projectId: string | null;
+  }>("/online-library/download", body);

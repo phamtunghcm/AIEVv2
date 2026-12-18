@@ -21,7 +21,7 @@
  * - phím tắt (không bao giờ khi đang gõ trong ô nhập).
  */
 
-import { Clapperboard, FileDown, History, Keyboard, LayoutDashboard } from "lucide-react";
+import { Clapperboard, FileDown, Globe, History, Keyboard, LayoutDashboard } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -77,6 +77,7 @@ import { EditorChat } from "./EditorChat";
 import { EditorContext, type EditorApi, type EditOptions } from "./EditorContext";
 import { EditorTopBar, type EditorAiReview, type EditorMenuItem, type SaveState } from "./EditorTopBar";
 import { HandoffModal } from "./HandoffModal";
+import { OnlineHubModal } from "./OnlineHubModal";
 import { EditorErrorBoundary } from "./EditorErrorBoundary";
 import { EDITOR_OVERWRITE_LABEL, HistoryModal, type RestoreOutcome } from "./HistoryModal";
 import { Inspector, primaryTextFieldId, type InspectorActions } from "./Inspector";
@@ -1976,6 +1977,13 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   const menuItems = useMemo<EditorMenuItem[]>(
     () => [
+      {
+        id: "online-hub",
+        label: "ViralCrawl & Tìm Library Online",
+        hint: "Cào video đa nền tảng (yt-dlp) & tìm nhạc/SFX/B-roll thật",
+        icon: Globe,
+        onSelect: () => setOnlineHubOpen(true),
+      },
       { id: "history", label: t("editor.menu.history"), icon: History, onSelect: () => setHistoryOpen(true) },
       {
         id: "export-xml",
@@ -2013,6 +2021,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   // ================================================================ giao cho AI + duyệt kết quả
 
   const [handoffOpen, setHandoffOpen] = useState(false);
+  const [onlineHubOpen, setOnlineHubOpen] = useState(false);
   /**
    * Phiên "Giao cho AI" đang theo dõi. Xong = khóa chỉ đọc (agentBusy) đã BẬT rồi
    * TẮT lại kể từ khi phiên mở - cùng cơ chế với mọi phiên AI (SSE agent + hỏi
@@ -2581,6 +2590,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           projectId={projectId}
           onStarted={onHandoffStarted}
           beforeStart={flushSave}
+        />
+        <OnlineHubModal
+          open={onlineHubOpen}
+          onClose={() => setOnlineHubOpen(false)}
+          projectId={projectId}
+          onAssetDownloaded={() => requestRefetch()}
         />
         <HistoryModal
           open={historyOpen}

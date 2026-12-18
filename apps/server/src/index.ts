@@ -71,6 +71,8 @@ import tunnelRouter, { quickTunnelHostname } from "./routes/tunnel.js";
 import uploadSessionRouter from "./routes/uploadSession.js";
 import { GRADE_PRESETS } from "./color.js";
 import mediaRouter from "./routes/media.js";
+import crawlRouter from "./routes/crawl.js";
+import onlineLibraryRouter from "./routes/onlineLibrary.js";
 
 ensureBaseDirs();
 // Job còn treo "running" từ lần chạy trước (server bị tắt giữa chừng) → failed
@@ -329,6 +331,8 @@ app.use("/api/update", updateRouter);
 app.use("/api/reveal", revealRouter);
 app.use("/api/tunnel", tunnelRouter);
 app.use("/api/upload-session", uploadSessionRouter);
+app.use("/api/crawl", crawlRouter);
+app.use("/api/online-library", onlineLibraryRouter);
 
 // Danh sách preset màu - UI dùng làm nguồn nhãn duy nhất (đồng bộ với color.ts)
 app.get("/api/grade-presets", (_req: Request, res: Response) => {

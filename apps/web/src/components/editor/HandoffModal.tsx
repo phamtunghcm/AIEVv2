@@ -9,14 +9,15 @@
  * chỉ đọc (cơ chế agentBusy sẵn có) - việc đó của trang, modal chỉ mở phiên.
  */
 
-import { Sparkles } from "lucide-react";
+import { BookOpen, Plus, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Modal } from "@/components/Modal";
 import { Segmented } from "@/components/Segmented";
-import { ApiError, startEditorHandoff } from "@/lib/api";
+import { ApiError, getSkills, startEditorHandoff, type SkillMeta } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
 type FinishMode = "draft" | "final";
@@ -49,11 +50,22 @@ export function HandoffModal({
   const [finishMode, setFinishMode] = useState<FinishMode>("draft");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ message: string; detail?: string } | null>(null);
+  const [skills, setSkills] = useState<SkillMeta[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
 
   // Mở lại thì xóa lỗi cũ; GIỮ chữ đã gõ (đóng nhầm không mất yêu cầu dài)
   useEffect(() => {
-    if (open) setProblem(null);
+    if (open) {
+      setProblem(null);
+      getSkills().then(setSkills).catch(() => {});
+    }
   }, [open]);
+
+  const toggleSkill = (name: string) => {
+    setSelectedSkills((prev) =>
+      prev.includes(name) ? prev.filter((s) => s !== name) : [...prev, name],
+    );
+  };
 
   const trimmed = instruction.trim();
   const tooLong = instruction.length > INSTRUCTION_MAX;
@@ -67,8 +79,12 @@ export function HandoffModal({
         setProblem({ message: t("editor.handoff.save-first") });
         return;
       }
+      const skillPrefix =
+        selectedSkills.length > 0
+          ? `[Áp dụng Skill: ${selectedSkills.join(", ")}]\n`
+          : "";
       const { sessionId, beforeRev } = await startEditorHandoff(projectId, {
-        instruction: trimmed,
+        instruction: `${skillPrefix}${trimmed}`,
         finishMode,
       });
       setInstruction("");
@@ -149,6 +165,43 @@ export function HandoffModal({
           ]}
         />
       </Field>
+      <div className="flex flex-col gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-sm font-medium">
+            <BookOpen size={14} strokeWidth={1.75} />
+            Skill áp dụng ({selectedSkills.length})
+          </span>
+          <Link
+            href="/skills"
+            target="_blank"
+            className="inline-flex items-center gap-1 text-meta font-medium text-[var(--primary)] hover:underline"
+          >
+            <Plus size={13} strokeWidth={2} />
+            Thêm / Quản lý Skill
+          </Link>
+        </div>
+        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+          {skills.map((sk) => {
+            const active = selectedSkills.includes(sk.name);
+            return (
+              <button
+                key={sk.name}
+                type="button"
+                onClick={() => toggleSkill(sk.name)}
+                title={sk.description}
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                  active
+                    ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {active ? "✓ " : ""}
+                {sk.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <p className="text-meta text-[var(--text-muted)]">{t("editor.handoff.note")}</p>
     </Modal>
   );
