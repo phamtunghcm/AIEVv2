@@ -15,6 +15,7 @@
 
 import {
   ArrowLeft,
+  Command,
   Film,
   MoreHorizontal,
   Play,
@@ -87,6 +88,7 @@ export function EditorTopBar({
   menuItems,
   onHandoff,
   handoffDisabled = false,
+  onCommandPalette,
   onExport,
   aiReview,
 }: {
@@ -113,6 +115,8 @@ export function EditorTopBar({
   onHandoff?: () => void;
   /** Khóa nút Giao cho AI (AI đang chạy, timeline xung đột…) */
   handoffDisabled?: boolean;
+  /** Mở Command Palette (⌘K / Ctrl+K) */
+  onCommandPalette?: () => void;
   /** "Xuất video" = render final qua queue. Bỏ trống = onRender("final") */
   onExport?: () => void;
   aiReview?: EditorAiReview | null;
@@ -204,6 +208,17 @@ export function EditorTopBar({
       )}
 
       <div className="flex items-center gap-2">
+        {onCommandPalette && (
+          <Button
+            variant="secondary"
+            small
+            onClick={onCommandPalette}
+            title="Ra lệnh nhanh (⌘K / Ctrl+K)"
+          >
+            <Command size={14} strokeWidth={2} />
+            <span className="hidden sm:inline">⌘K</span>
+          </Button>
+        )}
         {onHandoff && (
           <Button
             variant="secondary"

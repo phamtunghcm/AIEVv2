@@ -76,6 +76,7 @@ import { CanvasOverlay, type CanvasTarget } from "./CanvasOverlay";
 import { EditorChat } from "./EditorChat";
 import { EditorContext, type EditorApi, type EditOptions } from "./EditorContext";
 import { EditorTopBar, type EditorAiReview, type EditorMenuItem, type SaveState } from "./EditorTopBar";
+import { CommandPaletteModal, type CommandAction } from "./CommandPaletteModal";
 import { HandoffModal } from "./HandoffModal";
 import { OnlineHubModal } from "./OnlineHubModal";
 import { EditorErrorBoundary } from "./EditorErrorBoundary";
@@ -1752,6 +1753,9 @@ export function VideoEditor({ projectId }: { projectId: string }) {
         if (stateRef.current.selection?.kind !== "layer") return;
         e.preventDefault();
         layerZAction(e.code === "BracketRight" || key === "]" ? 1 : -1);
+      } else if (mod && (key === "k" || key === "K")) {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
       } else if (mod && (key === "z" || key === "Z")) {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -2022,6 +2026,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [onlineHubOpen, setOnlineHubOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   /**
    * Phiên "Giao cho AI" đang theo dõi. Xong = khóa chỉ đọc (agentBusy) đã BẬT rồi
    * TẮT lại kể từ khi phiên mở - cùng cơ chế với mọi phiên AI (SSE agent + hỏi
@@ -2182,6 +2187,113 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const subtitle = `${project.width}×${project.height} · ${project.fps}fps`;
   const showRenderStale = renderActive && renderBaseline !== null && state.revision !== renderBaseline;
 
+  const handoffDisabled = readOnly || problem?.kind === "conflict" || timeline.scenes.length === 0;
+  const renderDisabled = problem?.kind === "conflict" || timeline.scenes.length === 0;
+  const commandActions: CommandAction[] = commandOpen
+    ? [
+        {
+          id: "handoff",
+          group: "AI & Tài nguyên",
+          label: "Giao cho AI chỉnh sửa toàn timeline",
+          hint: "Chọn Skill & gửi yêu cầu cho Claude Agent",
+          disabled: handoffDisabled,
+          onSelect: () => setHandoffOpen(true),
+        },
+        {
+          id: "online-hub",
+          group: "AI & Tài nguyên",
+          label: "ViralCrawl & Tìm Library Online",
+          hint: "Cào video đa nền tảng (yt-dlp) & tìm nhạc/SFX/B-roll thật",
+          onSelect: () => setOnlineHubOpen(true),
+        },
+        {
+          id: "play-toggle",
+          group: "Phát lại & Khung hình",
+          label: "Phát / Tạm dừng video",
+          shortcut: "Space",
+          onSelect: togglePlay,
+        },
+        {
+          id: "safe-zone",
+          group: "Phát lại & Khung hình",
+          label: safeZone ? "Tắt khung lưới Safe Zone" : "Bật khung lưới Safe Zone",
+          hint: "Vùng an toàn TikTok / Reels / Title-Safe",
+          onSelect: () => setSafeZone((v) => !v),
+        },
+        {
+          id: "seek-start",
+          group: "Phát lại & Khung hình",
+          label: "Về đầu video",
+          shortcut: "Home",
+          onSelect: () => seek(0),
+        },
+        {
+          id: "seek-end",
+          group: "Phát lại & Khung hình",
+          label: "Tới cuối video",
+          shortcut: "End",
+          onSelect: () => seek(Math.max(0, totalRef.current - 1)),
+        },
+        {
+          id: "undo",
+          group: "Chỉnh sửa",
+          label: "Hoàn tác (Undo)",
+          shortcut: "⌘Z",
+          disabled: readOnly || state.past.length === 0,
+          onSelect: undo,
+        },
+        {
+          id: "redo",
+          group: "Chỉnh sửa",
+          label: "Làm lại (Redo)",
+          shortcut: "⌘⇧Z",
+          disabled: readOnly || state.future.length === 0,
+          onSelect: redo,
+        },
+        {
+          id: "render-draft",
+          group: "Xuất & Hệ thống",
+          label: "Render bản nháp (Draft)",
+          disabled: renderStarting || renderDisabled,
+          onSelect: () => void startRender("draft"),
+        },
+        {
+          id: "render-final",
+          group: "Xuất & Hệ thống",
+          label: "Xuất video chất lượng cao (Final)",
+          disabled: renderStarting || renderDisabled,
+          onSelect: () => void startRender("final"),
+        },
+        {
+          id: "history",
+          group: "Xuất & Hệ thống",
+          label: "Lịch sử thay đổi (History)",
+          onSelect: () => setHistoryOpen(true),
+        },
+        {
+          id: "shortcuts",
+          group: "Xuất & Hệ thống",
+          label: "Xem danh sách phím tắt",
+          shortcut: "?",
+          onSelect: () => setShortcutsOpen(true),
+        },
+        ...timeline.scenes.slice(0, 12).map((sc, idx) => {
+          const from = sc.from ?? 0;
+          const dur = sc.durationInFrames ?? 0;
+          return {
+            id: `scene-${sc.id}`,
+            group: "Nhảy tới Cảnh (Scenes)",
+            label: `Cảnh ${idx + 1}: ${sc.id}`,
+            hint: dur > 0 ? `Frame ${from} → ${from + dur}` : `Mở cảnh ${sc.id}`,
+            onSelect: () => {
+              if (sc.from !== undefined) seek(sc.from);
+              dispatch({ type: "select", selection: { kind: "scene", id: sc.id } });
+            },
+          };
+        }),
+      ]
+    : [];
+
   return (
     <EditorContext.Provider value={api}>
       <div
@@ -2205,11 +2317,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           activeCount={activeJobs.length}
           lastOutput={lastOutput}
           renderBusy={renderStarting}
-          renderDisabled={problem?.kind === "conflict" || timeline.scenes.length === 0}
+          renderDisabled={renderDisabled}
           onRender={(q) => void startRender(q)}
           menuItems={menuItems}
           onHandoff={() => setHandoffOpen(true)}
-          handoffDisabled={readOnly || problem?.kind === "conflict" || timeline.scenes.length === 0}
+          handoffDisabled={handoffDisabled}
+          onCommandPalette={() => setCommandOpen(true)}
           onExport={() => void startRender("final")}
           aiReview={aiReviewProps}
         />
@@ -2584,6 +2697,11 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           />
         )}
         <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        <CommandPaletteModal
+          open={commandOpen}
+          onClose={() => setCommandOpen(false)}
+          actions={commandActions}
+        />
         <HandoffModal
           open={handoffOpen}
           onClose={() => setHandoffOpen(false)}
