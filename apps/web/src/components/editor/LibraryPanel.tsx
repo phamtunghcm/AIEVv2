@@ -634,7 +634,7 @@ export function LibraryPanel({
           { value: "music", label: t("editor.library.tab-music") },
           ...(aiPanel ? [{ value: "ai" as const, label: t("editor.library.tab-ai") }] : []),
         ]}
-        className="shrink-0 !flex-nowrap overflow-x-auto [&>button]:shrink-0 [&>button]:px-2 [&>button]:py-1 [&>button]:text-xs"
+        className="shrink-0 !flex-wrap [&>button]:shrink-0 [&>button]:px-2 [&>button]:py-1 [&>button]:text-xs"
       />
       {deleteError && <ErrorBanner message="Không xóa được file" detail={deleteError} />}
       {/* Tab AI giữ MOUNT khi sang tab khác (chỉ ẩn): lượt tạo ảnh đang chờ vẫn
