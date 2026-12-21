@@ -1562,6 +1562,31 @@ export function sceneIdFromFile(scenes: TimelineScene[], relPath: string): strin
   return scenes.some((s) => s.id === base) ? uniqueSceneId(scenes, base) : base;
 }
 
+/**
+ * Nối các đoạn cắt (từ một hay nhiều video, đúng thứ tự cho trước) vào cuối timeline.
+ * Id mỗi scene = "<tên-file-kebab>-c<n>" (n đếm riêng theo từng file), không trùng id đang có.
+ * Thuần túy - dùng chung cho "ráp đoạn từ một video" và "ráp xuyên nhiều video".
+ */
+export function appendCutScenes(
+  tl: Timeline,
+  cuts: ReadonlyArray<{ rel: string; from: number; to: number }>,
+): Timeline {
+  if (cuts.length === 0) return tl;
+  const used = new Set(tl.scenes.map((s) => s.id));
+  const bases = new Map<string, string>();
+  const counters = new Map<string, number>();
+  const added = cuts.map((c) => {
+    if (!bases.has(c.rel)) bases.set(c.rel, sceneIdFromFile(tl.scenes, c.rel));
+    const n = (counters.get(c.rel) ?? 0) + 1;
+    counters.set(c.rel, n);
+    let id = `${bases.get(c.rel)}-c${n}`;
+    while (used.has(id)) id += "x";
+    used.add(id);
+    return { id, srcVideo: c.rel, from: c.from, to: c.to };
+  });
+  return { ...tl, scenes: [...tl.scenes, ...added] };
+}
+
 /** Độ dài (giây) của scene footage mới khi KHÔNG đo được thời lượng file. */
 export const NEW_FOOTAGE_FALLBACK_SEC = 5;
 /** Độ dài (giây) của scene ảnh mới. */

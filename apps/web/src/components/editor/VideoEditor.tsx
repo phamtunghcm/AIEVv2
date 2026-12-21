@@ -134,6 +134,7 @@ import {
   patchLayer,
   patchScene,
   removeLayerKeyframe,
+  appendCutScenes,
   sceneIdFromFile,
   sceneIndexById,
   sceneInsertIndexAt,
@@ -2740,42 +2741,17 @@ export function VideoEditor({ projectId }: { projectId: string }) {
             }}
             onCutSegments={(file, segments) => {
               const rel = projectRelPath(file.relPath, projectId);
-              edit((tl) => {
-                const used = new Set(tl.scenes.map((s) => s.id));
-                const base = sceneIdFromFile(tl.scenes, rel);
-                const added = segments.map((seg, i) => {
-                  let id = `${base}-c${i + 1}`;
-                  while (used.has(id)) id += "x";
-                  used.add(id);
-                  return {
-                    id,
-                    srcVideo: rel,
-                    from: seg.from,
-                    to: seg.to,
-                  };
-                });
-                return { ...tl, scenes: [...tl.scenes, ...added] };
-              });
+              edit((tl) => appendCutScenes(tl, segments.map((seg) => ({ rel, from: seg.from, to: seg.to }))));
               registerCutMedia([rel]);
               flashNotice(`Đã ráp ${segments.length} đoạn từ "${file.name}" vào Timeline`);
             }}
             onCutMixed={(items) => {
-              edit((tl) => {
-                const used = new Set(tl.scenes.map((s) => s.id));
-                const bases = new Map<string, string>();
-                const counters = new Map<string, number>();
-                const added = items.map((it) => {
-                  const rel = projectRelPath(it.file.relPath, projectId);
-                  if (!bases.has(rel)) bases.set(rel, sceneIdFromFile(tl.scenes, rel));
-                  const n = (counters.get(rel) ?? 0) + 1;
-                  counters.set(rel, n);
-                  let id = `${bases.get(rel)}-c${n}`;
-                  while (used.has(id)) id += "x";
-                  used.add(id);
-                  return { id, srcVideo: rel, from: it.from, to: it.to };
-                });
-                return { ...tl, scenes: [...tl.scenes, ...added] };
-              });
+              edit((tl) =>
+                appendCutScenes(
+                  tl,
+                  items.map((it) => ({ rel: projectRelPath(it.file.relPath, projectId), from: it.from, to: it.to })),
+                ),
+              );
               registerCutMedia(items.map((it) => projectRelPath(it.file.relPath, projectId)));
               flashNotice(
                 `Đã ráp ${items.length} đoạn từ ${new Set(items.map((i) => i.file.relPath)).size} video vào Timeline`,

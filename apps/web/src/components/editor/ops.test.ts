@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Timeline } from "@/lib/api";
 import {
+  appendCutScenes,
   deleteSelection,
   moveSceneBy,
   normalizeTimeline,
@@ -99,4 +100,32 @@ test("sceneIdFromFile: bỏ dấu tiếng Việt, kebab-case, không trùng, an 
   const long = sceneIdFromFile([], `assets/${"a".repeat(200)}.mp4`);
   assert.ok(long.length <= 40);
   assert.match(sceneIdFromFile([], "assets/../../etc/passwd.mp4"), /^[a-z0-9-]+$/);
+});
+
+test("appendCutScenes: nối đúng thứ tự xuyên video, đếm -cN riêng từng file, id không trùng", () => {
+  const t = tl(1);
+  const out = appendCutScenes(t, [
+    { rel: "assets/B roll.mp4", from: 0, to: 2 },
+    { rel: "assets/a.mov", from: 1, to: 3 },
+    { rel: "assets/B roll.mp4", from: 5, to: 6 },
+  ]);
+  assert.deepEqual(
+    out.scenes.slice(1).map((s) => [s.id, s.srcVideo, s.from, s.to]),
+    [
+      ["b-roll-c1", "assets/B roll.mp4", 0, 2],
+      ["a-c1", "assets/a.mov", 1, 3],
+      ["b-roll-c2", "assets/B roll.mp4", 5, 6],
+    ],
+  );
+  assert.equal(new Set(out.scenes.map((s) => s.id)).size, out.scenes.length);
+  assert.equal(out.scenes[0].id, "s1", "scene cũ giữ nguyên");
+});
+
+test("appendCutScenes: rỗng trả nguyên timeline; gọi nhiều lần vẫn không trùng id", () => {
+  const t = tl(1);
+  assert.equal(appendCutScenes(t, []), t);
+  const once = appendCutScenes(t, [{ rel: "assets/a.mov", from: 0, to: 1 }]);
+  const twice = appendCutScenes(once, [{ rel: "assets/a.mov", from: 0, to: 1 }]);
+  assert.equal(new Set(twice.scenes.map((s) => s.id)).size, twice.scenes.length);
+  assert.equal(frames(twice), frames(once) + 30);
 });
