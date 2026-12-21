@@ -167,7 +167,7 @@ export function HandoffModal({
       </Field>
       <div className="flex flex-col gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium">
+          <span className="flex items-center gap-2 text-sm font-medium">
             <BookOpen size={14} strokeWidth={1.75} />
             Skill áp dụng ({selectedSkills.length})
           </span>
@@ -180,7 +180,7 @@ export function HandoffModal({
             Thêm / Quản lý Skill
           </Link>
         </div>
-        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+        <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
           {skills.map((sk) => {
             const active = selectedSkills.includes(sk.name);
             return (

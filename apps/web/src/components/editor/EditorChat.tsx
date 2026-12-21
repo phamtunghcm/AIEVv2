@@ -29,6 +29,7 @@ import { useT } from "@/lib/i18n";
 import { useEvents } from "@/lib/useEvents";
 import { layerById, sceneIndexById, type Selection } from "./ops";
 import { ReferenceVideoModal } from "./ReferenceVideoModal";
+import { Panel } from "@/components/Panel";
 
 /** Tiền tố tiêu đề server đặt cho phiên tạo từ /editor/chat (routes/timeline.ts). */
 const EDITOR_TITLE_PREFIX = "Trình chỉnh sửa:";
@@ -247,12 +248,12 @@ export function EditorChat({
       </div>
 
       {/* Bộ chọn ngữ cảnh trực quan: Prompt Tổng vs Phần đang chọn */}
-      <div className="flex shrink-0 flex-col gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg-subtle)]/60 p-2.5">
-        <div className="flex items-center gap-1.5">
+      <Panel className="shrink-0">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setScope("global")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-1 text-xs font-medium transition-colors ${
+            className={`flex flex-1 items-center justify-center gap-2 rounded-[var(--radius)] px-2 py-1 text-xs font-medium transition-colors ${
               scope === "global"
                 ? "bg-[var(--primary)] text-white"
                 : "bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
@@ -270,7 +271,7 @@ export function EditorChat({
                 ? `Nhắm tới ${targetInfo.summary}`
                 : "Chọn một cảnh, layer hoặc hiệu ứng trên timeline để chỉnh riêng"
             }
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`flex flex-1 items-center justify-center gap-2 rounded-[var(--radius)] px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               scope === "selection" && targetInfo
                 ? "bg-[var(--primary)] text-white"
                 : "bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
@@ -283,7 +284,7 @@ export function EditorChat({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {quickPrompts.map((qp) => (
             <button
               key={qp.label}
@@ -295,7 +296,7 @@ export function EditorChat({
                   text: qp.prompt,
                 })
               }
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
             >
               <Sparkles size={10} strokeWidth={2} className="text-[var(--primary)]" />
               <span>{qp.label}</span>
@@ -305,13 +306,13 @@ export function EditorChat({
             type="button"
             disabled={claudeAuth === false}
             onClick={() => setRefModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--primary)]/40 bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary)] transition-colors hover:border-[var(--primary)] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--primary)]/40 bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-medium text-[var(--primary)] transition-colors hover:border-[var(--primary)] disabled:opacity-50"
           >
             <Film size={10} strokeWidth={2} />
             <span>🎬 Video mẫu</span>
           </button>
         </div>
-      </div>
+      </Panel>
 
       <ReferenceVideoModal
         open={refModalOpen}

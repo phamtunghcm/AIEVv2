@@ -260,7 +260,7 @@ export function OnlineHubModal({
               {crawlItems.map((it) => (
                 <div
                   key={it.id}
-                  className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5"
+                  className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] p-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{it.title}</div>
@@ -284,7 +284,7 @@ export function OnlineHubModal({
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {(
                 [
                   ["audio", "🎵 Nhạc nền"],
@@ -353,7 +353,7 @@ export function OnlineHubModal({
               {libItems.map((it) => (
                 <div
                   key={it.id}
-                  className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5"
+                  className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] p-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{it.title}</div>
@@ -361,7 +361,7 @@ export function OnlineHubModal({
                       {it.source} · .{it.ext}
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
+                  <div className="flex shrink-0 gap-2">
                     {(() => {
                       const isAudio = libCat === "audio" || libCat === "sfx";
                       const state = isAudio && audioPreview.activeKey === it.id ? audioPreview.status : "idle";

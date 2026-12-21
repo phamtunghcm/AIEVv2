@@ -142,7 +142,7 @@ export function HardwareMeter() {
         <Link
           href="/config"
           title="Hệ thống đang tải cao (>= 80%). Bấm để giảm Workers / Concurrency trong Cấu hình nếu bị giật hoặc crash."
-          className="flex items-center gap-1 text-[11px] font-medium text-[var(--danger)] hover:underline"
+          className="flex items-center gap-1 text-xs font-medium text-[var(--danger)] hover:underline"
         >
           <AlertTriangle size={12} strokeWidth={2} />
           <span>Tải cao</span>

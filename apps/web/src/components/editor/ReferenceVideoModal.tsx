@@ -87,7 +87,7 @@ export function ReferenceVideoModal({
 
         {/* Vùng chọn file video mẫu */}
         <div className="flex items-center justify-between gap-3 rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--bg-subtle)]/60 p-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-3">
             <Film size={20} strokeWidth={1.75} className="shrink-0 text-[var(--primary)]" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">
@@ -118,9 +118,9 @@ export function ReferenceVideoModal({
         </div>
 
         {/* Chọn các yếu tố muốn làm theo */}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold text-[var(--text)]">Chọn phần muốn làm theo:</p>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {ASPECTS.map((a) => {
               const active = selected.includes(a.id);
               return (

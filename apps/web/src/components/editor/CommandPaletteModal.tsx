@@ -106,7 +106,7 @@ export function CommandPaletteModal({
             placeholder="Gõ tên lệnh, thao tác AI, hoặc tên cảnh (Scene)…"
             className="w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
           />
-          <kbd className="hidden shrink-0 items-center gap-0.5 rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)] sm:inline-flex">
+          <kbd className="hidden shrink-0 items-center gap-1 rounded border border-[var(--border)] px-1.5 py-0.5 text-xs text-[var(--text-muted)] sm:inline-flex">
             <Command size={11} />K
           </kbd>
         </div>
@@ -120,7 +120,7 @@ export function CommandPaletteModal({
             <div className="flex flex-col gap-3">
               {grouped.map(([group, items]) => (
                 <div key={group} className="flex flex-col gap-1">
-                  <div className="px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="px-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                     {group}
                   </div>
                   {items.map(({ action, index }) => {
@@ -150,7 +150,7 @@ export function CommandPaletteModal({
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           {action.shortcut && (
-                            <kbd className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">
+                            <kbd className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-xs text-[var(--text-muted)]">
                               {action.shortcut}
                             </kbd>
                           )}

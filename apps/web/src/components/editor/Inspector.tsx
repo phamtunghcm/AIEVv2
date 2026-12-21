@@ -492,8 +492,8 @@ function SceneForm({
       </div>
 
       {kind === "footage" && scene.srcVideo && actions.splitMedia && (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
             {actions.canSplit && (
               <Button variant="secondary" small onClick={actions.split} title="Cắt đôi khối đang chọn tại vạch Playhead (phím S)">
                 <Scissors size={14} strokeWidth={1.75} />
@@ -512,7 +512,7 @@ function SceneForm({
               </Button>
             )}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
               small
@@ -1211,7 +1211,7 @@ function SubtitleForm({
       <BrandGuardAlert text={cue.text} />
 
       <Panel title="Mẫu kiểu phụ đề nhanh">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           <FilterChip
             active={style.fontFamily === "serif" && style.color === "#F5E6C8"}
             onClick={() =>
@@ -1624,7 +1624,7 @@ function SfxForm({
                     <button
                       type="button"
                       onClick={() => togglePreview(it.file)}
-                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left hover:text-[var(--primary)]"
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-[var(--primary)]"
                     >
                       <PreviewIcon state={preview_.activeKey === `sfx:${it.file}` ? preview_.status : "idle"} />
                       <span className="truncate font-medium">{it.file}</span>
@@ -1861,7 +1861,7 @@ function MusicForm({
                     <button
                       type="button"
                       onClick={() => togglePreview(it.file)}
-                      className="flex min-w-0 flex-1 items-start gap-1.5 text-left hover:text-[var(--primary)]"
+                      className="flex min-w-0 flex-1 items-start gap-2 text-left hover:text-[var(--primary)]"
                     >
                       <span className="mt-0.5 shrink-0">
                         <PreviewIcon state={rowState} />
@@ -1869,7 +1869,7 @@ function MusicForm({
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{it.file}</span>
                         {it.description && (
-                          <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                          <span className="block truncate text-xs text-[var(--text-muted)]">
                             {it.description}
                           </span>
                         )}
