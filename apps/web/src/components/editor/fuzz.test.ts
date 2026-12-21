@@ -125,3 +125,42 @@ test("fuzz: 400 chuỗi × 40 thao tác ngẫu nhiên - bất biến luôn đún
   assert.ok(stats.max >= 8, `fuzz phải thực sự biến đổi timeline (max scene ${stats.max})`);
   assert.ok(stats.scenes / 400 > 3, `trung bình ${stats.scenes / 400} scene`);
 });
+
+test("fuzz store: sau N thao tác, undo N lần về đúng bản gốc, redo N lần về đúng bản cuối; không bao giờ ném lỗi", async () => {
+  const { editorReducer, initialEditorState } = await import("./store");
+  let totalSteps = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const r = rng(seed * 7919);
+    const pick = (n: number) => Math.floor(r() * n);
+    let s = editorReducer(initialEditorState, { type: "loaded", version: "v1", timeline: start() });
+    const original = JSON.stringify(s.timeline);
+    let now = 0;
+    for (let i = 0; i < 25; i++) {
+      const before = s.timeline!;
+      s = editorReducer(s, {
+        type: "edit",
+        now: (now += 5000),
+        apply: (t: Timeline) => {
+          switch (pick(5)) {
+            case 0: return splitSceneAt(t, pick(t.scenes.length + 1), pick(300), `z${seed}-${i}`, ctx);
+            case 1: return trimScene(t, pick(t.scenes.length + 1), "end", [-20, 15, 999][pick(3)], ctx);
+            case 2: return t.scenes.length > 1 ? deleteSelection(t, { kind: "scene", id: t.scenes[pick(t.scenes.length)].id }, FPS) : t;
+            case 3: return addSfx(t, "x.mp3", pick(200)).timeline;
+            default: return setTransitionOverlap(t, pick(t.scenes.length + 1), pick(40));
+          }
+        },
+      } as never);
+      assert.ok(s.timeline, `seed ${seed}`);
+      void before;
+    }
+    const finalJson = JSON.stringify(s.timeline);
+    const steps = s.past.length;
+    totalSteps += steps;
+    for (let i = 0; i < steps; i++) s = editorReducer(s, { type: "undo" } as never);
+    assert.equal(JSON.stringify(s.timeline), original, `seed ${seed}: undo hết không về bản gốc`);
+    assert.equal(s.past.length, 0);
+    for (let i = 0; i < steps; i++) s = editorReducer(s, { type: "redo" } as never);
+    assert.equal(JSON.stringify(s.timeline), finalJson, `seed ${seed}: redo hết không về bản cuối`);
+  }
+  assert.ok(totalSteps > 150 * 5, `phải có thao tác thật vào lịch sử (tổng ${totalSteps})`);
+});
