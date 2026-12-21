@@ -18,6 +18,7 @@ import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
 import { encodeMediaPath, mediaUrl, refreshMediaSession, type FileInfo } from "@/lib/api";
+import { Panel } from "@/components/Panel";
 
 export interface CutSegment {
   from: number;
@@ -322,7 +323,7 @@ export function ClipCutterModal({
     >
       <div className="flex flex-col gap-3">
         {files.length > 1 && onSelectFile && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
             {files.map((f) => (
               <button
                 key={f.relPath}
@@ -336,7 +337,7 @@ export function ClipCutterModal({
               >
                 {f.name}
                 {basket.some((b) => b.file.relPath === f.relPath) && (
-                  <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 text-[10px] text-emerald-600">
+                  <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 text-xs text-emerald-600">
                     {basket.filter((b) => b.file.relPath === f.relPath).length}
                   </span>
                 )}
@@ -442,7 +443,7 @@ export function ClipCutterModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <Button
               variant="secondary"
               small
@@ -460,7 +461,7 @@ export function ClipCutterModal({
         </div>
 
         {/* Thanh Timeline kéo thả trực quan với 2 tay nắm [ In ] và [ Out ] */}
-        <div className="flex flex-col gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg-subtle)]/70 p-3">
+        <Panel className="p-3">
           <div
             ref={trackRef}
             onPointerDown={(e) => onTrackPointerDown(e, "playhead")}
@@ -495,7 +496,7 @@ export function ClipCutterModal({
               onPointerMove={onTrackPointerMove}
               onPointerUp={onTrackPointerUp}
               style={{ left: `${pct(inSec)}%` }}
-              className="absolute -top-1 -bottom-1 z-10 flex w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center rounded-sm bg-[var(--primary)] text-[10px] font-bold text-white shadow"
+              className="absolute -top-1 -bottom-1 z-10 flex w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center rounded-sm bg-[var(--primary)] text-xs font-bold text-white shadow"
               title={`Kéo chỉnh Điểm vào (${fmtSec(inSec)})`}
             >
               [
@@ -510,7 +511,7 @@ export function ClipCutterModal({
               onPointerMove={onTrackPointerMove}
               onPointerUp={onTrackPointerUp}
               style={{ left: `${pct(outSec)}%` }}
-              className="absolute -top-1 -bottom-1 z-10 flex w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center rounded-sm bg-[var(--primary)] text-[10px] font-bold text-white shadow"
+              className="absolute -top-1 -bottom-1 z-10 flex w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center rounded-sm bg-[var(--primary)] text-xs font-bold text-white shadow"
               title={`Kéo chỉnh Điểm ra (${fmtSec(outSec)})`}
             >
               ]
@@ -523,7 +524,7 @@ export function ClipCutterModal({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -542,7 +543,7 @@ export function ClipCutterModal({
             </div>
             <span>Phím tắt: Space Phát/Dừng · I/O Đặt mốc · ←/→ Tua · Enter Thêm đoạn</span>
           </div>
-        </div>
+        </Panel>
 
         {/* Giỏ đoạn: gom từ nhiều video, sắp thứ tự rồi ráp một lần */}
         {basket.length > 0 && !targetDuration && (
@@ -583,7 +584,7 @@ export function ClipCutterModal({
                         setOutSec(it.to);
                         seek(it.from);
                       }}
-                      className="shrink-0 text-[11px] text-[var(--text-muted)] hover:text-[var(--primary)]"
+                      className="shrink-0 text-xs text-[var(--text-muted)] hover:text-[var(--primary)]"
                     >
                       Chỉnh lại
                     </button>
