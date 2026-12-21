@@ -13,10 +13,10 @@ import { IconButton } from "@/components/IconButton";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
 import { FilterChip } from "@/components/Toolbar";
-import { type TimelineScene } from "@/lib/api";
+import { type TimelinePreview, type TimelineScene } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { type EditOptions } from "./EditorContext";
-import { SliderField } from "./fields";
+import { fmtNumber, SliderField } from "./fields";
 import { type TimelineLayer, patchScene } from "./ops";
 import { TYPING_COALESCE_MS } from "./store";
 import type { InspectorActions } from "./Inspector";
@@ -563,3 +563,21 @@ export function AudioLevelFields({
     </>
   );
 }
+
+
+export function MediaLength({ path, preview }: { path: string; preview: TimelinePreview }) {
+  const { tf } = useT();
+  const sec = preview.media[path]?.durationSec;
+  if (typeof sec !== "number") return null;
+  return (
+    <span className="text-meta text-[var(--text-muted)]">
+      {" · "}
+      {tf("editor.media.length", { sec: fmtNumber(sec) })}
+    </span>
+  );
+}
+
+
+
+export const baseName = (path: string | null | undefined): string =>
+  path ? (path.split(/[\\/]/).pop() ?? path) : "";
