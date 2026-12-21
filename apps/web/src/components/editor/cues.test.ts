@@ -140,3 +140,24 @@ test("setMusic: lần đầu dùng mức mặc định; đổi bài giữ âm l�
   assert.equal(setMusic(tuned, "a.mp3"), tuned);
   assert.equal(setMusic(t, ""), t);
 });
+
+test("selectionFromIssuePath: đường dẫn lỗi của server → phần tử cần chọn; không hiểu thì null", async () => {
+  const { selectionFromIssuePath } = await import("./ops");
+  const t = normalizeTimeline({
+    scenes: [{ id: "a", srcVideo: "assets/a.mov", from: 0, to: 3 }],
+    layers: [{ id: "l1", kind: "shape", from: 0, durationInFrames: 10 }],
+    audio: { voice: null, sfx: [{ file: "x.mp3", atFrame: 1 }], music: null },
+  } as unknown as Timeline);
+  assert.deepEqual(selectionFromIssuePath("scenes[0].from", t), { kind: "scene", id: "a" });
+  assert.equal(selectionFromIssuePath("scenes[9].from", t), null, "index vượt");
+  assert.deepEqual(selectionFromIssuePath("captions[2].words[0]", t), { kind: "caption", index: 2 });
+  assert.deepEqual(selectionFromIssuePath("subtitles[0].text", t), { kind: "subtitle", index: 0 });
+  assert.deepEqual(selectionFromIssuePath("overlays[1]", t), { kind: "overlay", index: 1 });
+  assert.deepEqual(selectionFromIssuePath("audio.sfx[0].file", t), { kind: "sfx", index: 0 });
+  assert.deepEqual(selectionFromIssuePath("layers[0].from", t), { kind: "layer", id: "l1" });
+  assert.equal(selectionFromIssuePath("layers[5]", t), null);
+  assert.deepEqual(selectionFromIssuePath("audio.music.file", t), { kind: "music" });
+  assert.deepEqual(selectionFromIssuePath("audio.voice", t), { kind: "voice" });
+  assert.equal(selectionFromIssuePath("timeline.__proto__", t), null);
+  assert.equal(selectionFromIssuePath("", t), null);
+});

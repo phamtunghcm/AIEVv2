@@ -83,6 +83,32 @@ export const CUE_KIND: Record<CueSelKind, CueKind> = {
 export const isCueSel = (kind: Selection["kind"]): kind is CueSelKind =>
   kind === "caption" || kind === "subtitle" || kind === "overlay";
 
+/** `scenes[2].from` → phần tử tương ứng để chọn khi bấm vào lỗi. */
+export function selectionFromIssuePath(path: string, tl: Timeline): Selection | null {
+  const scene = /^scenes\[(\d+)\]/.exec(path);
+  if (scene) {
+    const id = tl.scenes[Number(scene[1])]?.id;
+    return id ? { kind: "scene", id } : null;
+  }
+  const cue = /^(captions|subtitles|overlays)\[(\d+)\]/.exec(path);
+  if (cue) {
+    const index = Number(cue[2]);
+    if (cue[1] === "captions") return { kind: "caption", index };
+    if (cue[1] === "subtitles") return { kind: "subtitle", index };
+    return { kind: "overlay", index };
+  }
+  const sfx = /^audio\.sfx\[(\d+)\]/.exec(path);
+  if (sfx) return { kind: "sfx", index: Number(sfx[1]) };
+  const layer = /^layers\[(\d+)\]/.exec(path);
+  if (layer) {
+    const id = layersOf(tl)[Number(layer[1])]?.id;
+    return typeof id === "string" && id ? { kind: "layer", id } : null;
+  }
+  if (path.startsWith("audio.music")) return { kind: "music" };
+  if (path.startsWith("audio.voice")) return { kind: "voice" };
+  return null;
+}
+
 export const sameSelection = (a: Selection | null, b: Selection | null): boolean => {
   if (a === b) return true;
   if (!a || !b || a.kind !== b.kind) return false;
