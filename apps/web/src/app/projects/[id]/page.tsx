@@ -68,6 +68,7 @@ import {
   deleteProject,
   getChatSessions,
   getJobs,
+  ApiError,
   getProject,
   getProjectJunk,
   isVideoProjectJob,
@@ -107,6 +108,7 @@ import {
 } from "@/components/ModelPicker";
 import { EditableTitle } from "@/components/EditableTitle";
 import { EmptyState } from "@/components/EmptyState";
+import { LinkButton } from "@/components/LinkButton";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { InfoHint } from "@/components/InfoHint";
 import {
@@ -513,6 +515,8 @@ export default function ProjectDetailPage() {
   // /api/jobs rồi cập nhật sống qua SSE (backend là nguồn sự thật)
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Project không tồn tại (404): không vẽ cả trang thao tác cho một project không có thật
+  const [notFound, setNotFound] = useState(false);
   const [jobError, setJobError] = useState<string | null>(null);
   const [jobNotice, setJobNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -624,7 +628,9 @@ export default function ProjectDetailPage() {
         setBrief({ ...DEFAULT_BRIEF, ...(p.brief ?? {}) });
       }
       setError(null);
+      setNotFound(false);
     } catch (e) {
+      setNotFound(e instanceof ApiError && e.status === 404);
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [projectId]);
@@ -1123,6 +1129,22 @@ export default function ProjectDetailPage() {
       ? tf("project.render-count", { n: renders.length })
       : t("project.no-files");
   const thumbSummary = project?.thumbnail ?? t("project.no-thumb");
+
+  if (notFound && !project) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ErrorBanner
+          message={t("editor.load.not-found")}
+          detail={error ?? undefined}
+          actions={
+            <LinkButton href="/projects" small>
+              {t("editor.load.back-projects")}
+            </LinkButton>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
