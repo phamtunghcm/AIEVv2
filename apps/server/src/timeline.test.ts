@@ -47,3 +47,43 @@ test("sceneSourceRangeIssues: không phát hiện gì khi file thiếu / không 
   const out = await sceneSourceRangeIssues({ scenes: [scene({ to: 99 })] } as never, dir);
   assert.deepEqual(out, []);
 });
+
+test("fuzz validateTimelinePatch: dữ liệu rác bất kỳ không bao giờ ném lỗi và luôn trả mảng", () => {
+  let a = 12345;
+  const rnd = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const junk = (depth = 0): unknown => {
+    const k = Math.floor(rnd() * 12);
+    if (depth > 3) return k % 2 ? "x" : 0;
+    switch (k) {
+      case 0: return null;
+      case 1: return undefined;
+      case 2: return NaN;
+      case 3: return Infinity;
+      case 4: return -1e308;
+      case 5: return "../../etc/passwd";
+      case 6: return "a".repeat(1 + Math.floor(rnd() * 300));
+      case 7: return Math.floor(rnd() * 1000) - 500;
+      case 8: return [junk(depth + 1), junk(depth + 1)];
+      case 9: return { id: junk(depth + 1), from: junk(depth + 1), to: junk(depth + 1), srcVideo: junk(depth + 1), speed: junk(depth + 1), zoom: junk(depth + 1) };
+      case 10: return { __proto__: { polluted: 1 }, constructor: junk(depth + 1) };
+      default: return {};
+    }
+  };
+  const keys = ["scenes", "subtitles", "captions", "overlays", "audio", "layers", "subtitleStyle", "watermark", "unknownKey", "__proto__"];
+  for (let i = 0; i < 3000; i++) {
+    const patch: Record<string, unknown> = {};
+    for (const k of keys) if (rnd() < 0.5) patch[k] = junk();
+    let out: unknown;
+    assert.doesNotThrow(() => {
+      out = validateTimelinePatch(patch as never, dir);
+    }, `iter ${i}: ${JSON.stringify(patch).slice(0, 200)}`);
+    assert.ok(Array.isArray(out), `iter ${i}: phải trả mảng`);
+  }
+  assert.equal(({} as Record<string, unknown>).polluted, undefined, "không ô nhiễm prototype");
+});
