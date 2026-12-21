@@ -35,6 +35,7 @@ import {
   timelineForClient,
   timelineVersion,
   validateTimelineForRender,
+  sceneSourceRangeIssues,
   validateTimelinePatch,
   writeTimelineKeys,
   type TimelineKey,
@@ -417,7 +418,7 @@ router.post("/:id/library-import", async (req, res) => {
  * TỰ theo thứ tự xếp, nên assemble luôn chạy sau các scene của nó - và phụ
  * thuộc chúng (`dependsOn`): scene nào failed thì assemble failed theo.
  */
-router.post("/:id/editor/render", (req, res) => {
+router.post("/:id/editor/render", async (req, res) => {
   const id = req.params.id;
   const meta = readMeta(id);
   const body = (req.body ?? {}) as Obj;
@@ -433,7 +434,7 @@ router.post("/:id/editor/render", (req, res) => {
 
   // Soi timeline TRƯỚC khi xếp job: lỗi kiểu thiếu durationInFrames mà để tới
   // lúc Remotion chạy là đã tốn công render xong mọi scene rồi mới chết
-  const issues = validateTimelineForRender(meta, dir);
+  const issues = [...validateTimelineForRender(meta, dir), ...(await sceneSourceRangeIssues(meta, dir))];
   if (issues.length) {
     throw new HttpError(
       400,

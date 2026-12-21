@@ -249,6 +249,9 @@ function validateScenes(v: unknown, is: Issues): void {
     }
     if (typeof s.id !== "string" || !s.id.trim()) {
       is.add(`${p}.id`, "id phải là chuỗi không rỗng");
+    } else if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(s.id) || s.id.includes("..")) {
+      // id đi vào tên file render (renders/<id>.mp4) - chỉ nhận ký tự an toàn, tối đa 80
+      is.add(`${p}.id`, 'id chỉ gồm chữ, số, "." "_" "-" (tối đa 80 ký tự, không chứa "..")');
     } else if (seen.has(s.id)) {
       is.add(`${p}.id`, `id "${s.id}" trùng với scenes[${seen.get(s.id)}]`);
     } else {
@@ -725,6 +728,31 @@ export function validateTimelineForRender(meta: ProjectMeta, projectDir: string)
   if (raw.overlays !== null) validateOverlays(raw.overlays, is);
   if (raw.layers !== null) validateLayers(raw.layers, is);
   return is.list;
+}
+
+
+/**
+ * Đoạn nguồn [from,to] của scene video phải nằm trong file (render KHÔNG clamp: to=99 trên file
+ * 5.77s dựng ra 2970 khung = 99s). Đo qua ffprobe (có cache); file thiếu/không đo được → bỏ qua
+ * (lỗi thiếu file đã có chỗ khác bắt).
+ */
+export async function sceneSourceRangeIssues(meta: ProjectMeta, projectDir: string): Promise<TimelineIssue[]> {
+  const scenes = Array.isArray(meta.scenes) ? (meta.scenes as unknown as Obj[]) : [];
+  const rels = scenes.map((s) => s.srcVideo).filter((v): v is string => typeof v === "string" && !!v);
+  if (!rels.length) return [];
+  const media = await mediaInfoMap(projectDir, rels);
+  const out: TimelineIssue[] = [];
+  scenes.forEach((s, i) => {
+    const dur = typeof s.srcVideo === "string" ? media[s.srcVideo]?.durationSec : null;
+    if (!dur || !isNum(s.to)) return;
+    if (s.to > dur + 0.1) {
+      out.push({
+        path: `scenes[${i}].to`,
+        message: `to=${s.to}s vượt độ dài file nguồn (${dur}s) - render sẽ kéo dài ${s.to}s thay vì cắt đúng`,
+      });
+    }
+  });
+  return out;
 }
 
 // ------------------------------------------------------------------ Ghi nguyên tử

@@ -75,50 +75,58 @@ import crawlRouter from "./routes/crawl.js";
 import onlineLibraryRouter from "./routes/onlineLibrary.js";
 
 ensureBaseDirs();
-// Job còn treo "running" từ lần chạy trước (server bị tắt giữa chừng) → failed
-failStaleRunningJobs();
-// Phiên kẹt trạng thái "đang chạy" vì job của nó vừa bị đánh failed ở trên (hoặc
-// /translate đồng bộ chết theo tiến trình): catch của job không bao giờ chạy, nên
-// không ai lùi trạng thái - phiên trả 409 BUSY mãi mãi (kể cả không xóa được).
-// Chỉ quét LÚC KHỞI ĐỘNG: lúc này chắc chắn không có gì đang chạy thật, còn quét
-// lúc đọc thì sẽ chữa nhầm phiên vừa bị hủy mà job chưa kịp dừng hẳn.
-for (const m of scanAutoCuts()) {
-  if (
-    (m.status === "planning" || m.status === "cutting") &&
-    !hasActiveJobForProject(m.id, "auto-cut")
-  ) {
-    patchAutoCut(m.id, {
-      status: "failed",
-      error: "Server khởi động lại giữa chừng - chạy lại bước này.",
-      failedStep: m.status === "planning" ? "plan" : "cut",
-    });
+/**
+ * Dọn trạng thái treo của lần chạy trước. CHỈ gọi sau khi listen() thành công: LaunchAgent
+ * (KeepAlive) và start.command có thể khởi động bản thứ hai khi cổng đã bị bản đang chạy giữ -
+ * bản đó chết ngay, nhưng nếu dọn ở mức module thì nó đánh "failed" oan mọi job đang chạy
+ * (render vẫn chạy mồ côi còn UI báo hỏng).
+ */
+function recoverStateAfterRestart(): void {
+  // Job còn treo "running" từ lần chạy trước (server bị tắt giữa chừng) → failed
+  failStaleRunningJobs();
+  // Phiên kẹt trạng thái "đang chạy" vì job của nó vừa bị đánh failed ở trên (hoặc
+  // /translate đồng bộ chết theo tiến trình): catch của job không bao giờ chạy, nên
+  // không ai lùi trạng thái - phiên trả 409 BUSY mãi mãi (kể cả không xóa được).
+  // Chỉ quét LÚC KHỞI ĐỘNG: lúc này chắc chắn không có gì đang chạy thật, còn quét
+  // lúc đọc thì sẽ chữa nhầm phiên vừa bị hủy mà job chưa kịp dừng hẳn.
+  for (const m of scanAutoCuts()) {
+    if (
+      (m.status === "planning" || m.status === "cutting") &&
+      !hasActiveJobForProject(m.id, "auto-cut")
+    ) {
+      patchAutoCut(m.id, {
+        status: "failed",
+        error: "Server khởi động lại giữa chừng - chạy lại bước này.",
+        failedStep: m.status === "planning" ? "plan" : "cut",
+      });
+    }
   }
-}
-for (const m of scanTranslateVideos()) {
-  if (
-    (m.status === "transcribing" || m.status === "rendering" || m.status === "translating") &&
-    !hasActiveJobForProject(m.id, "translate-video")
-  ) {
-    patchTranslateVideo(m.id, {
-      status:
-        m.status === "rendering" && m.cues.length > 0
-          ? "translated"
-          : m.transcriptFile
-            ? "transcribed"
-            : "draft",
-      error: `Bước "${m.status}" bị dừng giữa chừng vì server khởi động lại - chạy lại bước đó.`,
-    });
+  for (const m of scanTranslateVideos()) {
+    if (
+      (m.status === "transcribing" || m.status === "rendering" || m.status === "translating") &&
+      !hasActiveJobForProject(m.id, "translate-video")
+    ) {
+      patchTranslateVideo(m.id, {
+        status:
+          m.status === "rendering" && m.cues.length > 0
+            ? "translated"
+            : m.transcriptFile
+              ? "transcribed"
+              : "draft",
+        error: `Bước "${m.status}" bị dừng giữa chừng vì server khởi động lại - chạy lại bước đó.`,
+      });
+    }
   }
-}
-// Image project cũng vậy: job image-gen vừa bị đánh failed nhưng meta vẫn
-// "generating" - trang chi tiết khóa nút tạo ảnh/hoàn thiện/tải nền mãi mãi
-for (const m of scanImageProjects()) {
-  if (m.status === "generating" && !hasActiveJobForProject(m.id, "image")) {
-    writeImageMeta(m.id, {
-      ...m,
-      status: "error",
-      error: "Server khởi động lại khi đang tạo ảnh - chạy lại bước này.",
-    });
+  // Image project cũng vậy: job image-gen vừa bị đánh failed nhưng meta vẫn
+  // "generating" - trang chi tiết khóa nút tạo ảnh/hoàn thiện/tải nền mãi mãi
+  for (const m of scanImageProjects()) {
+    if (m.status === "generating" && !hasActiveJobForProject(m.id, "image")) {
+      writeImageMeta(m.id, {
+        ...m,
+        status: "error",
+        error: "Server khởi động lại khi đang tạo ảnh - chạy lại bước này.",
+      });
+    }
   }
 }
 
@@ -397,7 +405,13 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     .json({ error: { code: "INTERNAL", message: "Lỗi máy chủ nội bộ" } });
 });
 
-const server = app.listen(SERVER_PORT, () => {
+const server = app.listen(SERVER_PORT, (listenErr?: Error) => {
+  // Express 5: callback cũng nhận lỗi listen (EADDRINUSE...). Bản trùng không được dọn job của bản đang chạy
+  if (listenErr) {
+    console.error(`[server] Không mở được cổng ${SERVER_PORT}: ${listenErr.message}`);
+    process.exit(1);
+  }
+  recoverStateAfterRestart();
   console.log(`[server] AI Edit Video backend chạy tại http://localhost:${SERVER_PORT}`);
   console.log(`[server] Repo root: ${repoRoot}`);
   // Dò môi trường sẵn (~6s, chạy trong tiến trình con) để trang Cấu hình mở là có ngay

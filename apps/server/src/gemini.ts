@@ -302,10 +302,12 @@ export async function generateBackground(input: {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify(body),
+      // Không timeout thì API treo giữ slot hàng đợi vô hạn (hủy job cũng không abort được fetch)
+      signal: AbortSignal.timeout(180_000),
     });
   } catch (err) {
     throw new Error(
-      `Không gọi được Gemini API (lỗi mạng): ${err instanceof Error ? err.message : String(err)}`,
+      `Không gọi được Gemini API (lỗi mạng hoặc quá 180s): ${err instanceof Error ? err.message : String(err)}`,
     );
   }
 
