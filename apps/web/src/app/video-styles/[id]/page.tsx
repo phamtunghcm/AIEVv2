@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
+  ApiError,
   deleteVideoStyle,
   getVideoStyleDetail,
   resetVideoStyle,
@@ -18,6 +19,7 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { LinkButton } from "@/components/LinkButton";
 import { Field } from "@/components/Field";
 import { Modal } from "@/components/Modal";
 import { OptionCard, OptionCardGroup } from "@/components/OptionCard";
@@ -48,6 +50,7 @@ export default function VideoStyleDetailPage() {
   const [form, setForm] = useState<VideoStyleInput | null>(null);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
@@ -75,9 +78,11 @@ export default function VideoStyleDetailPage() {
         if (stale) return;
         apply(s);
         setError(null);
+        setNotFound(false);
       })
       .catch((e) => {
         if (stale) return;
+        setNotFound(e instanceof ApiError && e.status === 404);
         setError(e instanceof Error ? e.message : String(e));
       });
     return () => {
@@ -154,6 +159,22 @@ export default function VideoStyleDetailPage() {
   const nameKey = `vstyle.${id}.name`;
   const translatedName = t(nameKey);
   const hasTranslation = translatedName !== nameKey;
+
+  if (notFound) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ErrorBanner
+          message={t("vstyle.detail.not-found")}
+          detail={error ?? undefined}
+          actions={
+            <LinkButton href="/video-styles" small>
+              {t("common.back-to-list")}
+            </LinkButton>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

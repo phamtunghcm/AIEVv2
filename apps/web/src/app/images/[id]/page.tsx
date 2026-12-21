@@ -53,6 +53,7 @@ import {
   type ImageGenStep,
   type ImageProject,
   type JobStatus,
+  ApiError,
 } from "@/lib/api";
 import {
   MediaPreviewModal,
@@ -69,6 +70,7 @@ import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { EditableTitle } from "@/components/EditableTitle";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { LinkButton } from "@/components/LinkButton";
 import { Field } from "@/components/Field";
 import { IconButton } from "@/components/IconButton";
 import {
@@ -164,6 +166,7 @@ export default function ImageProjectDetailPage() {
 
   const [proj, setProj] = useState<ImageProject | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   // Form sửa (prompt/loại/tỉ lệ/overlay) - bản nháp tách khỏi dữ liệu server
   const [draft, setDraft] = useState<ImageDraft | null>(null);
@@ -215,6 +218,7 @@ export default function ImageProjectDetailPage() {
       const p = await getImageProject(imageId);
       setProj(p);
       setError(null);
+      setNotFound(false);
       // chỉ khởi tạo draft lần đầu - không ghi đè khi user đang sửa form
       setDraft(
         (d) =>
@@ -229,6 +233,7 @@ export default function ImageProjectDetailPage() {
           }
       );
     } catch (e) {
+      setNotFound(e instanceof ApiError && e.status === 404);
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [imageId]);
@@ -474,6 +479,22 @@ export default function ImageProjectDetailPage() {
 
   // Tỉ lệ khung của khung ảnh thành phẩm - "9:16" của meta đổi sang cú pháp CSS
   const aspectRatio = (proj?.aspect ?? "9:16").replace(":", " / ");
+
+  if (notFound) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ErrorBanner
+          message={t("imageDetail.not-found")}
+          detail={error ?? undefined}
+          actions={
+            <LinkButton href="/images" small>
+              {t("common.back-to-list")}
+            </LinkButton>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

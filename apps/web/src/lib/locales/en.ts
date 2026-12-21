@@ -780,6 +780,7 @@ export const en: Record<string, string> = {
   "imageDetail.back": "Image projects",
   "imageDetail.name-required": "The name cannot be empty.",
   "imageDetail.load-error": "Could not load the image project.",
+  "imageDetail.not-found": "Image project not found - it may have been deleted.",
   "imageDetail.last-gen-error": "The most recent generation failed.",
   "imageDetail.final-card": "Final image",
   "imageDetail.download": "Download",
@@ -1006,6 +1007,7 @@ export const en: Record<string, string> = {
   "skills.create-ai": "Create skill with AI",
   "skills.next-session-note": "Claude picks up new skills in its next working session.",
   "skills.load-error": "Could not load the skill list.",
+  "skills.not-found": "Skill not found - it may have been deleted.",
   "skills.empty": "No skills yet. Create skills to build up Claude's video-production know-how.",
   "skills.name-label": "Skill name (kebab-case)",
   "skills.kebab-error": "The name must be kebab-case: lowercase letters, numbers, hyphens.",
@@ -2215,6 +2217,7 @@ export const en: Record<string, string> = {
   "vstyle.detail.subtitle":
     "Edit this style. Changes apply to the NEXT video you build - they do not re-render finished videos.",
   "vstyle.detail.load-error": "Could not load this style.",
+  "vstyle.detail.not-found": "Style not found - it may have been deleted.",
   "vstyle.detail.save-error": "Could not save the style.",
   "vstyle.detail.action-error": "The action failed.",
   "vstyle.detail.id-label": "Style id",

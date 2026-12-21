@@ -780,6 +780,7 @@ export const vi: Record<string, string> = {
   "imageDetail.back": "Dự án ảnh",
   "imageDetail.name-required": "Tên không được để trống.",
   "imageDetail.load-error": "Không tải được dự án ảnh.",
+  "imageDetail.not-found": "Không tìm thấy dự án ảnh này - có thể nó đã bị xóa.",
   "imageDetail.last-gen-error": "Lần tạo ảnh gần nhất bị lỗi.",
   "imageDetail.final-card": "Ảnh final",
   "imageDetail.download": "Tải xuống",
@@ -1006,6 +1007,7 @@ export const vi: Record<string, string> = {
   "skills.create-ai": "Tạo skill bằng AI",
   "skills.next-session-note": "Skill mới sẽ được Claude nhận ở phiên làm việc kế tiếp.",
   "skills.load-error": "Không tải được danh sách skill.",
+  "skills.not-found": "Không tìm thấy skill này - có thể nó đã bị xóa.",
   "skills.empty": "Chưa có skill nào. Tạo skill để tích lũy know-how sản xuất video cho Claude.",
   "skills.name-label": "Tên skill (kebab-case)",
   "skills.kebab-error": "Tên phải là kebab-case: chữ thường, số, gạch nối.",
@@ -2212,6 +2214,7 @@ export const vi: Record<string, string> = {
   "vstyle.detail.subtitle":
     "Sửa nội dung phong cách. Mọi thay đổi áp cho lần dựng video KẾ TIẾP, không dựng lại video cũ.",
   "vstyle.detail.load-error": "Không tải được phong cách này.",
+  "vstyle.detail.not-found": "Không tìm thấy phong cách này - có thể nó đã bị xóa.",
   "vstyle.detail.save-error": "Không lưu được phong cách.",
   "vstyle.detail.action-error": "Thao tác không thành công.",
   "vstyle.detail.id-label": "Mã phong cách (id)",

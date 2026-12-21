@@ -4,12 +4,13 @@ import { ArrowLeft, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { deleteSkill, getSkill, updateSkill } from "@/lib/api";
+import { ApiError, deleteSkill, getSkill, updateSkill } from "@/lib/api";
 import { Card } from "@/components/Card";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { LinkButton } from "@/components/LinkButton";
 import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/Skeleton";
 import { useT } from "@/lib/i18n";
@@ -23,6 +24,7 @@ export default function SkillDetailPage() {
   const [content, setContent] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
@@ -34,9 +36,11 @@ export default function SkillDetailPage() {
         setContent(s.content);
         setDirty(false);
         setError(null);
+        setNotFound(false);
       })
       .catch((e) => {
         if (stale) return;
+        setNotFound(e instanceof ApiError && e.status === 404);
         setError(e instanceof Error ? e.message : String(e));
       });
     return () => {
@@ -74,6 +78,22 @@ export default function SkillDetailPage() {
       setDeleting(false);
       setDeleteOpen(false);
     }
+  }
+
+  if (notFound) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ErrorBanner
+          message={t("skills.not-found")}
+          detail={error ?? undefined}
+          actions={
+            <LinkButton href="/skills" small>
+              {t("common.back-to-list")}
+            </LinkButton>
+          }
+        />
+      </div>
+    );
   }
 
   return (
