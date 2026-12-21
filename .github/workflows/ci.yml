@@ -63,6 +63,9 @@ jobs:
       - name: Typecheck (server + web + remotion)
         run: npm run typecheck
 
+      - name: Unit tests (server + editor)
+        run: npm test
+
       - name: Build (server + web)
         run: npm run build
 

@@ -13,7 +13,8 @@
     "dev": "concurrently -n server,web -c yellow,cyan \"npm run dev -w apps/server\" \"npm run dev -w apps/web\"",
     "build": "npm run build -w apps/server && npm run build -w apps/web",
     "start": "concurrently -n server,web -c yellow,cyan \"npm run start -w apps/server\" \"npm run start -w apps/web\"",
-    "typecheck": "npm run typecheck -w apps/server && npm run typecheck -w apps/web && npm run typecheck -w engines/remotion"
+    "typecheck": "npm run typecheck -w apps/server && npm run typecheck -w apps/web && npm run typecheck -w engines/remotion",
+    "test": "npm test -w apps/server && npm test -w apps/web"
   },
   "devDependencies": {
     "concurrently": "^10.0.6"
