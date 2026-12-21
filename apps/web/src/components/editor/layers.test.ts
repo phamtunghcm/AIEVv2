@@ -135,3 +135,25 @@ test("duplicateSelection layer: bản sao nối ngay sau gốc, id mới, nằm 
   assert.equal(layersOf(r.timeline)[1].from, 40);
   assert.deepEqual(r.selection, { kind: "layer", id: "a-2" });
 });
+
+test("removeAssetReferences: gỡ scene/layer/giọng/sfx/nhạc dùng file; không tham chiếu thì trả nguyên timeline", async () => {
+  const { removeAssetReferences } = await import("./ops");
+  const t = normalizeTimeline({
+    scenes: [
+      { id: "a", srcVideo: "assets/x.mov", from: 0, to: 3 },
+      { id: "b", srcVideo: "assets/keep.mov", from: 0, to: 3 },
+      { id: "c", srcImage: "assets/x.mov" },
+    ],
+    layers: [{ id: "l1", kind: "image", src: "assets/x.mov", from: 0, durationInFrames: 10 }, { id: "l2", kind: "shape", from: 0, durationInFrames: 10 }],
+    audio: { voice: "assets/x.mov", sfx: [{ file: "assets/x.mov", atFrame: 1 }, { file: "k.mp3", atFrame: 2 }], music: { file: "assets/x.mov", volume: 0.2 } },
+  } as unknown as Timeline);
+  const out = removeAssetReferences(t, "assets/x.mov");
+  assert.deepEqual(out.scenes.map((s) => s.id), ["b"]);
+  assert.deepEqual(layersOf(out).map((l) => l.id), ["l2"]);
+  assert.equal(out.audio.voice, null);
+  assert.deepEqual(out.audio.sfx.map((s: { file: string }) => s.file), ["k.mp3"]);
+  assert.equal(out.audio.music, null);
+  assert.equal(removeAssetReferences(t, "assets/none.mov"), t);
+  const noLayers = tl();
+  assert.equal("layers" in removeAssetReferences(noLayers, "assets/a.mov") && Array.isArray(removeAssetReferences(noLayers, "assets/a.mov").layers), false, "không tự ghi layers: []");
+});

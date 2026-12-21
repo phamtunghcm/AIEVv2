@@ -1587,6 +1587,38 @@ export function appendCutScenes(
   return { ...tl, scenes: [...tl.scenes, ...added] };
 }
 
+/**
+ * Gỡ mọi tham chiếu tới file `relPath` (đường dẫn trong project) khỏi timeline - dùng khi
+ * người dùng xóa asset: scene/layer dùng file, giọng đọc, sfx, nhạc nền. Không có tham
+ * chiếu nào thì trả lại CHÍNH timeline (không tạo bước lịch sử vô nghĩa).
+ */
+export function removeAssetReferences(tl: Timeline, relPath: string): Timeline {
+  const scenes = tl.scenes.filter((s) => s.srcVideo !== relPath && s.srcImage !== relPath && s.src !== relPath);
+  const layers = (tl.layers ?? []).filter((l) => l.src !== relPath);
+  const sfx = (tl.audio.sfx ?? []).filter((s) => s.file !== relPath);
+  const voiceHit = tl.audio.voice === relPath;
+  const musicHit = tl.audio.music?.file === relPath;
+  const unchanged =
+    scenes.length === tl.scenes.length &&
+    layers.length === (tl.layers ?? []).length &&
+    sfx.length === (tl.audio.sfx ?? []).length &&
+    !voiceHit &&
+    !musicHit;
+  if (unchanged) return tl;
+  return {
+    ...tl,
+    scenes,
+    // `layers` là khóa tùy chọn - project không có thì không tự ghi `layers: []`
+    ...(Array.isArray(tl.layers) ? { layers } : {}),
+    audio: {
+      ...tl.audio,
+      voice: voiceHit ? null : tl.audio.voice,
+      sfx,
+      music: musicHit ? null : tl.audio.music,
+    },
+  };
+}
+
 /** Độ dài (giây) của scene footage mới khi KHÔNG đo được thời lượng file. */
 export const NEW_FOOTAGE_FALLBACK_SEC = 5;
 /** Độ dài (giây) của scene ảnh mới. */

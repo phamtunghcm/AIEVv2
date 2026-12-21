@@ -135,6 +135,7 @@ import {
   patchScene,
   removeLayerKeyframe,
   appendCutScenes,
+  removeAssetReferences,
   sceneIdFromFile,
   sceneIndexById,
   sceneInsertIndexAt,
@@ -2727,17 +2728,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
             }
             onUpload={(files) => uploadFiles(files, null)}
             onDeleted={(relPath) => {
-              edit((tl) => ({
-                ...tl,
-                scenes: tl.scenes.filter((s) => s.srcVideo !== relPath && s.srcImage !== relPath && s.src !== relPath),
-                layers: (tl.layers ?? []).filter((l) => l.src !== relPath),
-                audio: {
-                  ...tl.audio,
-                  voice: tl.audio.voice === relPath ? null : tl.audio.voice,
-                  sfx: (tl.audio.sfx ?? []).filter((s) => s.file !== relPath),
-                  music: tl.audio.music?.file === relPath ? null : tl.audio.music,
-                },
-              }));
+              edit((tl) => removeAssetReferences(tl, relPath));
             }}
             onCutSegments={(file, segments) => {
               const rel = projectRelPath(file.relPath, projectId);
