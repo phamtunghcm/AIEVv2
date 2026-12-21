@@ -653,6 +653,10 @@ function validateOverlays(v: unknown, is: Issues): void {
  *
  * `subtitleStyle: null` hợp lệ = xóa khóa (zod để optional, không nullable).
  */
+/** Trần số scene/layer và số cue/sfx mỗi mảng trong một lần ghi timeline. */
+export const MAX_SCENES = 2000;
+export const MAX_CUES = 20000;
+
 export function validateTimelinePatch(patch: Obj, projectDir: string): TimelineIssue[] {
   const is = new Issues(projectDir);
   for (const key of Object.keys(patch)) {
@@ -663,6 +667,24 @@ export function validateTimelinePatch(patch: Obj, projectDir: string): TimelineI
       );
     }
   }
+  // Trần số phần tử: vài nghìn mục đã là bất thường (video dài hàng giờ vẫn dưới mức này) -
+  // chặn sớm để một body khổng lồ không làm treo editor/validator/render.
+  const caps: Array<[string, unknown, number]> = [
+    ["scenes", patch.scenes, MAX_SCENES],
+    ["layers", patch.layers, MAX_SCENES],
+    ["captions", patch.captions, MAX_CUES],
+    ["subtitles", patch.subtitles, MAX_CUES],
+    ["overlays", patch.overlays, MAX_CUES],
+    ["audio.sfx", (patch.audio as Obj | null | undefined)?.sfx, MAX_CUES],
+  ];
+  let tooBig = false;
+  for (const [path, value, max] of caps) {
+    if (Array.isArray(value) && value.length > max) {
+      is.add(path, `quá nhiều phần tử (${value.length} > ${max})`);
+      tooBig = true;
+    }
+  }
+  if (tooBig) return is.list;
   if ("scenes" in patch) validateScenes(patch.scenes, is);
   if ("audio" in patch) validateAudio(patch.audio, is);
   if ("captions" in patch) validateCaptions(patch.captions, is);

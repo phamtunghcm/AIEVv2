@@ -87,3 +87,13 @@ test("fuzz validateTimelinePatch: dữ liệu rác bất kỳ không bao giờ n
   }
   assert.equal(({} as Record<string, unknown>).polluted, undefined, "không ô nhiễm prototype");
 });
+
+test("trần số phần tử: mảng khổng lồ bị từ chối sớm, mảng lớn hợp lý vẫn nhận", () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => scene({ id: `s${i}`, to: 3 }));
+  const big = validateTimelinePatch({ scenes: many(2001) }, dir);
+  assert.ok(big.some((i) => i.path === "scenes" && i.message.includes("quá nhiều")));
+  assert.equal(big.length, 1, "chỉ báo một lỗi, không soi từng phần tử");
+  assert.ok(!validateTimelinePatch({ scenes: many(500) }, dir).some((i) => i.message.includes("quá nhiều")));
+  const cues = Array.from({ length: 20001 }, (_, i) => ({ from: i, durationInFrames: 1, text: "x" }));
+  assert.ok(validateTimelinePatch({ subtitles: cues }, dir).some((i) => i.path === "subtitles"));
+});
