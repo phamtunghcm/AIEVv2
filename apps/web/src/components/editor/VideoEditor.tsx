@@ -45,6 +45,7 @@ import {
   getChatSessions,
   getJobs,
   getMediaInfo,
+  getProject,
   getTimeline,
   getTimelineRevisions,
   importDriveAssetToProject,
@@ -53,6 +54,7 @@ import {
   uploadAsset,
   saveTimeline,
   saveTimelineOnLeave,
+  splitProjectMedia,
   startEditorRender,
   timelineConflictOf,
   timelineExportUrl,
@@ -66,6 +68,7 @@ import {
   type TimelinePreview,
   type TimelineProject,
   type TimelineScene,
+  type FileInfo,
 } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -76,6 +79,7 @@ import { CanvasOverlay, type CanvasTarget } from "./CanvasOverlay";
 import { EditorChat } from "./EditorChat";
 import { EditorContext, type EditorApi, type EditOptions } from "./EditorContext";
 import { EditorTopBar, type EditorAiReview, type EditorMenuItem, type SaveState } from "./EditorTopBar";
+import { ClipCutterModal } from "./ClipCutterModal";
 import { CommandPaletteModal, type CommandAction } from "./CommandPaletteModal";
 import { HandoffModal } from "./HandoffModal";
 import { OnlineHubModal } from "./OnlineHubModal";
@@ -164,7 +168,7 @@ import {
   type TimelineAiMode,
 } from "./TimelineAi";
 import { Transport } from "./Transport";
-import { computeSceneSpans, formatSeconds, totalFramesOf } from "./timing";
+import { computeSceneSpans, formatSeconds, sceneDurationFrames, totalFramesOf } from "./timing";
 
 /** Tự lưu sau khi người dùng ngừng sửa ngần này (ms) */
 const AUTOSAVE_MS = 700;
@@ -303,6 +307,13 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const [exportProblem, setExportProblem] = useState<{ message: string; detail?: string } | null>(null);
   /** Ô "Tạo bằng AI tại đây" đang mở ở mốc nào (chuột phải / phím G trên timeline) */
   const [aiAnchor, setAiAnchor] = useState<TimelineAiAnchor | null>(null);
+  const [replaceTarget, setReplaceTarget] = useState<{
+    index: number;
+    sceneId: string;
+    durationSec: number;
+    files: FileInfo[];
+    activeFile: FileInfo;
+  } | null>(null);
   /** Mốc dưới con trỏ trên timeline (TimelinePanel ghi) - phím G mở ô AI ở đó */
   const aiHoverRef = useRef<TimelineAiAnchor | null>(null);
   /** Việc giao thẳng cho chat AI từ timeline - EditorChat gửi ngay */
@@ -315,6 +326,11 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const clipboardRef = useRef<ClipboardEntry | null>(null);
   const playerRef = useRef<PlayerRef | null>(null);
   const [shuttleRate, setShuttleRate] = useState<number>(1);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // Tốc độ do nút "Tốc độ phát" chọn - tách khỏi shuttleRate vì togglePlay/step đặt
+  // shuttleRate về 1 mỗi lần phát (J/K/L chỉ là tăng tốc tạm thời)
+  const [playSpeed, setPlaySpeed] = useState<number>(1);
+  const effectiveRate = shuttleRate > 0 && shuttleRate !== 1 ? shuttleRate : playSpeed;
   const [safeZone, setSafeZone] = useState<boolean>(false);
   const libraryBusyRef = useRef(false);
   const pendingTargetRef = useRef<DropTarget | null>(null);
@@ -383,11 +399,26 @@ export function VideoEditor({ projectId }: { projectId: string }) {
       if (seq !== loadSeqRef.current) return;
       setLoadError(null);
       // Giữ identity khi không đổi: project/preview đổi là trình phát dựng lại
+      // Bản mình ĐI TRƯỚC server (đang sửa chưa lưu / đang lưu): server chưa biết file vừa
+      // ráp/thả vào nên preview của nó thiếu file đó → trình phát đen + "media thiếu" cho tới
+      // lượt tải sau lưu. Giữ lại thông tin media đã biết ở máy mình, chỉ cho server bổ sung.
+      const ahead = isDirty(stateRef.current) || saveInFlight.current !== null;
       setInfo((prev) => {
-        if (prev && sameJson(prev.project, res.project) && sameJson(prev.preview, res.preview)) return prev;
+        const incomingPreview =
+          ahead && prev
+            ? {
+                ...res.preview,
+                media: { ...prev.preview.media, ...res.preview.media },
+                mediaVersions:
+                  prev.preview.mediaVersions || res.preview.mediaVersions
+                    ? { ...prev.preview.mediaVersions, ...res.preview.mediaVersions }
+                    : res.preview.mediaVersions,
+              }
+            : res.preview;
+        if (prev && sameJson(prev.project, res.project) && sameJson(prev.preview, incomingPreview)) return prev;
         return {
           project: prev && sameJson(prev.project, res.project) ? prev.project : res.project,
-          preview: prev && sameJson(prev.preview, res.preview) ? prev.preview : res.preview,
+          preview: prev && sameJson(prev.preview, incomingPreview) ? prev.preview : incomingPreview,
         };
       });
       setLock((prev) => (prev && sameJson(prev, res.lock) ? prev : res.lock));
@@ -452,12 +483,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
     let alive = true;
     getChatSessions(projectId)
       .then((list) => list.forEach((s) => projectSessions.current.add(s.sessionId)))
-      .catch(() => {});
+      .catch((err) => console.warn("[editor] không tải được phiên AI của project", err));
     getJobs(50, projectId)
       .then((list) => {
         if (alive) setJobs(list.filter((j) => j.projectId === projectId && isRenderJob(j)));
       })
-      .catch(() => {});
+      .catch((err) => console.warn("[editor] không tải được danh sách job render", err));
     return () => {
       alive = false;
     };
@@ -493,7 +524,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
         if (projectSessions.current.has(id)) requestRefetch();
         else foreignSessions.current.add(id);
       })
-      .catch(() => {})
+      .catch((err) => console.warn("[editor] không phân loại được phiên AI", id, err))
       .finally(() => classifying.current.delete(id));
   });
 
@@ -1072,6 +1103,22 @@ export function VideoEditor({ projectId }: { projectId: string }) {
     // Lấy mtime thật + thông số đầy đủ từ server
     requestRefetch();
   }, [requestRefetch]);
+
+  /**
+   * Video vừa được ráp từ Trình cắt: ghi vào preview.media/mediaVersions NGAY. Bỏ bước này thì
+   * preview đen kèm "media thiếu / chưa render" cho tới lượt tải lại kế (nhất là project mới,
+   * chưa scene nào nên server chưa liệt kê file).
+   */
+  const registerCutMedia = useCallback(
+    (rels: string[]) => {
+      for (const rel of new Set(rels)) {
+        void getMediaInfo(projectId, rel)
+          .then((media) => rememberMedia(rel, media))
+          .catch(() => requestRefetch());
+      }
+    },
+    [projectId, rememberMedia, requestRefetch],
+  );
 
   const measure = useCallback(
     async (rel: string): Promise<number | null> => {
@@ -2026,6 +2073,10 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [onlineHubOpen, setOnlineHubOpen] = useState(false);
+  const [onlineHubConfig, setOnlineHubConfig] = useState<{
+    tab: "crawl" | "library";
+    category: "audio" | "sfx" | "video" | "image";
+  }>({ tab: "crawl", category: "audio" });
   const [commandOpen, setCommandOpen] = useState(false);
   /**
    * Phiên "Giao cho AI" đang theo dõi. Xong = khóa chỉ đọc (agentBusy) đã BẬT rồi
@@ -2133,6 +2184,125 @@ export function VideoEditor({ projectId }: { projectId: string }) {
         return layer ? addLayerKeyframe(tl, id, relFrame, layerValuesAt(layer, relFrame)) : tl;
       }),
     layerZ: (id, delta) => edit((tl) => moveLayerZ(tl, id, delta)),
+    splitMedia: async (index) => {
+      const cur = timeline;
+      const scene = cur?.scenes[index];
+      if (!cur || !scene?.srcVideo) return null;
+      const res = await splitProjectMedia(projectId, { srcVideo: scene.srcVideo });
+      const from = typeof scene.from === "number" ? scene.from : 0;
+      const to = typeof scene.to === "number" ? scene.to : res.durationSec || from;
+      const innerCuts = res.cuts.filter((c) => c > from + 0.8 && c < to - 0.8);
+      const points = [from, ...innerCuts, to];
+      const existingIds = new Set(cur.scenes.map((s) => s.id));
+      let voiceAssigned = false;
+
+      edit((tl) => {
+        const idx = tl.scenes.findIndex((s) => s.id === scene.id);
+        if (idx < 0) return tl;
+        const target = tl.scenes[idx];
+        const canAssignVoice = Boolean(res.audioRelPath) && !tl.audio.voice;
+        voiceAssigned = canAssignVoice;
+
+        const parts =
+          points.length > 2
+            ? points.slice(0, -1).map((pStart, pi) => {
+                const pEnd = points[pi + 1];
+                let newId = pi === 0 ? target.id : `${target.id}-p${pi + 1}`;
+                while (pi > 0 && existingIds.has(newId)) newId += "x";
+                existingIds.add(newId);
+                return {
+                  ...target,
+                  id: newId,
+                  from: pStart,
+                  to: pEnd,
+                  ...(canAssignVoice ? { muted: true } : {}),
+                };
+              })
+            : [{ ...target, ...(canAssignVoice ? { muted: true } : {}) }];
+
+        const nextScenes = [...tl.scenes];
+        nextScenes.splice(idx, 1, ...parts);
+        return {
+          ...tl,
+          scenes: nextScenes,
+          audio: canAssignVoice && res.audioRelPath ? { ...tl.audio, voice: res.audioRelPath } : tl.audio,
+        };
+      });
+
+      if (res.audioRelPath) setAssetsTick((k) => k + 1);
+      const sceneCount = points.length - 1;
+      const audioNote = res.audioRelPath
+        ? voiceAssigned
+          ? "đã tách tiếng ra làn Giọng đọc"
+          : `đã lưu tiếng riêng (${res.audioRelPath})`
+        : "video không có tiếng";
+      return `Đã tách ${sceneCount} cảnh, ${audioNote}.`;
+    },
+    replaceSceneClip: async (index) => {
+      const cur = timeline;
+      const scene = cur?.scenes[index];
+      if (!cur || !scene) return;
+      const dur = (sceneDurationFrames(scene, fps) ?? 0) / fps;
+      try {
+        const detail = await getProject(projectId);
+        const videos = detail.files.assets.filter((f) => f.kind === "video");
+        if (videos.length === 0) {
+          flashNotice("Project chưa có video nào trong Thư viện.");
+          return;
+        }
+        const preferred =
+          videos.find((f) => projectRelPath(f.relPath, projectId) !== scene.srcVideo) ?? videos[0];
+        setReplaceTarget({
+          index,
+          sceneId: scene.id,
+          durationSec: dur > 0.2 ? dur : 3,
+          files: videos,
+          activeFile: preferred,
+        });
+      } catch (err) {
+        flashNotice(err instanceof Error ? err.message : String(err));
+      }
+    },
+    insertAudioFile: (file) => {
+      uploadFiles([file], { track: "sfx", frame: playback.getFrame(), sceneIndex: 0 });
+    },
+    selectMusicTrack: (file) => {
+      void addLibraryItem({ source: "music", file, name: file }, { track: "music", frame: 0, sceneIndex: 0 });
+    },
+    uploadMusicFile: (file) => {
+      uploadFiles([file], { track: "music", frame: 0, sceneIndex: 0 });
+    },
+    openOnlineMusic: () => {
+      setOnlineHubConfig({ tab: "library", category: "audio" });
+      setOnlineHubOpen(true);
+    },
+    uploadVoiceFile: async (file) => {
+      const uploaded = await uploadAsset(file, "project", projectId);
+      const rel = projectRelPath(uploaded.relPath, projectId);
+      edit((tl) => ({ ...tl, audio: { ...tl.audio, voice: rel } }));
+      setAssetsTick((k) => k + 1);
+      flashNotice(`Đã đổi giọng đọc sang "${file.name}"`);
+    },
+    selectSfxTrack: async (index, file) => {
+      const imported = await importLibraryFile(projectId, "sfx", file);
+      edit((tl) => {
+        const next = [...(tl.audio.sfx ?? [])];
+        if (!next[index]) return tl;
+        next[index] = { ...next[index], file: imported.relPath };
+        return { ...tl, audio: { ...tl.audio, sfx: next } };
+      });
+      setAssetsTick((k) => k + 1);
+    },
+    applyColorToAll: (color) => {
+      edit((tl) => ({
+        ...tl,
+        scenes: tl.scenes.map((s) => ({
+          ...s,
+          ...(color ? { color } : { color: undefined }),
+        })),
+      }));
+      flashNotice("Đã áp dụng cấu hình màu cho toàn bộ các cảnh");
+    },
   };
 
   // ---------------------------------------------------------------- trạng thái lỗi/tải
@@ -2556,13 +2726,73 @@ export function VideoEditor({ projectId }: { projectId: string }) {
               )
             }
             onUpload={(files) => uploadFiles(files, null)}
+            onDeleted={(relPath) => {
+              edit((tl) => ({
+                ...tl,
+                scenes: tl.scenes.filter((s) => s.srcVideo !== relPath && s.srcImage !== relPath && s.src !== relPath),
+                layers: (tl.layers ?? []).filter((l) => l.src !== relPath),
+                audio: {
+                  ...tl.audio,
+                  voice: tl.audio.voice === relPath ? null : tl.audio.voice,
+                  sfx: (tl.audio.sfx ?? []).filter((s) => s.file !== relPath),
+                  music: tl.audio.music?.file === relPath ? null : tl.audio.music,
+                },
+              }));
+            }}
+            onCutSegments={(file, segments) => {
+              const rel = projectRelPath(file.relPath, projectId);
+              edit((tl) => {
+                const used = new Set(tl.scenes.map((s) => s.id));
+                const base = sceneIdFromFile(tl.scenes, rel);
+                const added = segments.map((seg, i) => {
+                  let id = `${base}-c${i + 1}`;
+                  while (used.has(id)) id += "x";
+                  used.add(id);
+                  return {
+                    id,
+                    srcVideo: rel,
+                    from: seg.from,
+                    to: seg.to,
+                  };
+                });
+                return { ...tl, scenes: [...tl.scenes, ...added] };
+              });
+              registerCutMedia([rel]);
+              flashNotice(`Đã ráp ${segments.length} đoạn từ "${file.name}" vào Timeline`);
+            }}
+            onCutMixed={(items) => {
+              edit((tl) => {
+                const used = new Set(tl.scenes.map((s) => s.id));
+                const bases = new Map<string, string>();
+                const counters = new Map<string, number>();
+                const added = items.map((it) => {
+                  const rel = projectRelPath(it.file.relPath, projectId);
+                  if (!bases.has(rel)) bases.set(rel, sceneIdFromFile(tl.scenes, rel));
+                  const n = (counters.get(rel) ?? 0) + 1;
+                  counters.set(rel, n);
+                  let id = `${bases.get(rel)}-c${n}`;
+                  while (used.has(id)) id += "x";
+                  used.add(id);
+                  return { id, srcVideo: rel, from: it.from, to: it.to };
+                });
+                return { ...tl, scenes: [...tl.scenes, ...added] };
+              });
+              registerCutMedia(items.map((it) => projectRelPath(it.file.relPath, projectId)));
+              flashNotice(
+                `Đã ráp ${items.length} đoạn từ ${new Set(items.map((i) => i.file.relPath)).size} video vào Timeline`,
+              );
+            }}
+            onSearchOnline={(category) => {
+              setOnlineHubConfig({ tab: "library", category });
+              setOnlineHubOpen(true);
+            }}
             uploading={uploadingNow}
             aiPanel={
               <AiImagePanel projectId={projectId} readOnly={readOnly} onReady={(r) => void onAiImageReady(r)} />
             }
           />
           <div className="editor-center">
-            <div className="editor-stage">
+            <div className="editor-stage" ref={stageRef}>
               {timeline.scenes.length > 0 ? (
                 <>
                   <PreviewPlayer
@@ -2572,7 +2802,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
                     project={info.project}
                     preview={info.preview}
                     controls={false}
-                    playbackRate={shuttleRate > 0 ? shuttleRate : 1}
+                    playbackRate={effectiveRate}
                   />
                   {/* Lớp kéo-thả trực tiếp trên hình (chọn/dời/đổi cỡ/xoay) - đè lên
                       trình phát, cùng hàm hình học layerBox với engine */}
@@ -2609,9 +2839,19 @@ export function VideoEditor({ projectId }: { projectId: string }) {
               onToggle={togglePlay}
               onStep={step}
               disabled={timeline.scenes.length === 0}
-              shuttleRate={shuttleRate}
+              shuttleRate={shuttleRate > 0 ? effectiveRate : shuttleRate}
               safeZone={safeZone}
               onToggleSafeZone={() => setSafeZone((v) => !v)}
+              onSetRate={(r) => {
+                setPlaySpeed(r);
+                setShuttleRate(1);
+              }}
+              onFullscreen={() => {
+                const el = stageRef.current;
+                if (!el) return;
+                if (document.fullscreenElement) void document.exitFullscreen();
+                else void el.requestFullscreen().catch(() => undefined);
+              }}
             />
           </div>
           <EditorErrorBoundary
@@ -2682,6 +2922,8 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
         <EditorChat
           projectId={projectId}
+          selection={state.selection}
+          timeline={timeline}
           onSessionStarted={onSessionStarted}
           beforeSend={flushSave}
           queued={chatQueued}
@@ -2697,6 +2939,36 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           />
         )}
         <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        {replaceTarget && (
+          <ClipCutterModal
+            file={replaceTarget.activeFile}
+            files={replaceTarget.files}
+            targetDuration={replaceTarget.durationSec}
+            onSelectFile={(f) =>
+              setReplaceTarget((cur) => (cur ? { ...cur, activeFile: f } : null))
+            }
+            onClose={() => setReplaceTarget(null)}
+            onInsert={(file, segments) => {
+              const seg = segments[0];
+              if (!seg) return;
+              const rel = projectRelPath(file.relPath, projectId);
+              edit((tl) => {
+                const idx = tl.scenes.findIndex((s) => s.id === replaceTarget.sceneId);
+                if (idx < 0) return tl;
+                const nextScenes = [...tl.scenes];
+                nextScenes[idx] = {
+                  ...nextScenes[idx],
+                  srcVideo: rel,
+                  from: seg.from,
+                  to: seg.to,
+                };
+                return { ...tl, scenes: nextScenes };
+              });
+              flashNotice(`Đã thay khúc "${replaceTarget.sceneId}" bằng "${file.name}" (${(seg.to - seg.from).toFixed(1)}s)`);
+              setReplaceTarget(null);
+            }}
+          />
+        )}
         <CommandPaletteModal
           open={commandOpen}
           onClose={() => setCommandOpen(false)}
@@ -2713,7 +2985,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           open={onlineHubOpen}
           onClose={() => setOnlineHubOpen(false)}
           projectId={projectId}
-          onAssetDownloaded={() => requestRefetch()}
+          initialTab={onlineHubConfig.tab}
+          initialCategory={onlineHubConfig.category}
+          onAssetDownloaded={() => {
+            setAssetsTick((k) => k + 1);
+            requestRefetch();
+          }}
         />
         <HistoryModal
           open={historyOpen}

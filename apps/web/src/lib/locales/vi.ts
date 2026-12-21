@@ -28,19 +28,19 @@ export const vi: Record<string, string> = {
   "common.search": "Tìm kiếm",
 
   // ===== Điều hướng (Shell) =====
-  "nav.dashboard": "Dashboard",
+  "nav.dashboard": "Tổng quan",
   "nav.group.workspace": "Không gian làm việc",
   "nav.group.ai-tools": "Công cụ AI",
   "nav.group.library": "Thư viện & Hệ thống",
-  "nav.projects": "Videos Project",
-  "nav.images": "Images Project",
-  "nav.styles": "Style Design",
+  "nav.projects": "Dự án Video",
+  "nav.images": "Dự án Ảnh",
+  "nav.styles": "Bộ nhận diện (Style)",
   "nav.video-styles": "Phong cách dựng",
-  "nav.queue": "Render Queue",
-  "nav.assets": "Assets",
-  "nav.sfx": "Sound Effects",
-  "nav.prompts": "Prompts",
-  "nav.skills": "Skills",
+  "nav.queue": "Hàng đợi xuất file",
+  "nav.assets": "Kho tài nguyên",
+  "nav.sfx": "Hiệu ứng âm thanh",
+  "nav.prompts": "Thư viện Prompt",
+  "nav.skills": "Kỹ năng AI",
   "nav.source": "Mã nguồn GitHub",
   "nav.config": "Cấu hình",
   "nav.connections": "Kết nối",
@@ -1401,7 +1401,7 @@ export const vi: Record<string, string> = {
   // ===== Auto cut videos =====
   // Tên tab do người dùng chỉ định - giữ nguyên tiếng Anh ở cả hai ngôn ngữ,
   // giống cách "Videos Project" đang làm.
-  "nav.auto-cut": "Auto cut videos",
+  "nav.auto-cut": "Cắt video tự động",
 
   "autocut.subtitle":
     "Cắt một video dài thành nhiều video ngắn - mỗi đoạn tự thành một Videos Project dựng sẵn.",
@@ -1776,7 +1776,7 @@ export const vi: Record<string, string> = {
   // ===== Text to video =====
   // Tên tab do người dùng chỉ định - giữ nguyên tiếng Anh ở cả hai ngôn ngữ,
   // giống cách "Videos Project" và "Auto cut videos" đang làm.
-  "nav.text-to-video": "Text to video",
+  "nav.text-to-video": "Văn bản thành Video",
 
   "ttv.subtitle":
     "Biến bài viết thành video - AI viết kịch bản, TTS đọc thành giọng, tạo sẵn Videos Project.",
@@ -2892,6 +2892,8 @@ export const vi: Record<string, string> = {
   "editor.transport.play": "Phát (Space)",
   "editor.transport.pause": "Tạm dừng (Space)",
   "editor.transport.safe-zone": "Khung an toàn TikTok / Reels",
+  "editor.transport.speed": "Tốc độ phát: {rate}× (bấm để đổi)",
+  "editor.transport.fullscreen": "Xem toàn màn hình",
   "editor.timeline.title": "Timeline",
   "editor.timeline.length": "Dài {time}",
   "editor.timeline.snap-hint": "Kéo để dời, kéo mép để cắt · giữ Alt để tắt hít",

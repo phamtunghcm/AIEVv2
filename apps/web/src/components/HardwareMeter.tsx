@@ -1,5 +1,7 @@
 "use client";
 
+import { AlertTriangle } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getMetrics, type Metrics } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -12,9 +14,9 @@ import { useT } from "@/lib/i18n";
  * thì mở 5 tab dashboard rồi bỏ đó sẽ spawn nvidia-smi mãi mãi cho không ai xem.
  */
 
-const POLL_MS = 2_000;
-/** Trên ngưỡng này coi là đang chạy hết công suất - đổi màu để thấy ngay */
-const HOT_PERCENT = 85;
+const POLL_MS = 5_000;
+/** Trên ngưỡng này coi là tải cao - đổi màu + hiện cảnh báo trực quan để giảm concurrency nếu cần */
+const HOT_PERCENT = 80;
 
 function Meter({
   label,
@@ -108,9 +110,19 @@ export function HardwareMeter() {
         })
       : "";
 
+  const isHot =
+    data.cpu.percent >= HOT_PERCENT ||
+    (gpu.available && gpu.percent !== null && gpu.percent >= HOT_PERCENT);
+
   return (
     // Màn hẹp: giấu hẳn - header đã chật vì còn trạng thái backend, cờ, theme
-    <div className="hidden items-center gap-3 lg:flex">
+    <div
+      className={`hidden items-center gap-3 lg:flex ${
+        isHot
+          ? "rounded-full border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-2.5 py-1"
+          : ""
+      }`}
+    >
       <Meter
         label={t("meter.cpu")}
         percent={data.cpu.percent}
@@ -125,6 +137,16 @@ export function HardwareMeter() {
           percent={gpu.percent}
           title={`${gpu.name ?? t("meter.unknown")}${vram ? ` · ${vram}` : ""}`}
         />
+      )}
+      {isHot && (
+        <Link
+          href="/config"
+          title="Hệ thống đang tải cao (>= 80%). Bấm để giảm Workers / Concurrency trong Cấu hình nếu bị giật hoặc crash."
+          className="flex items-center gap-1 text-[11px] font-medium text-[var(--danger)] hover:underline"
+        >
+          <AlertTriangle size={12} strokeWidth={2} />
+          <span>Tải cao</span>
+        </Link>
       )}
     </div>
   );

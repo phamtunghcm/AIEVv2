@@ -872,6 +872,17 @@ async function persistToken(token: string): Promise<void> {
   }
 }
 
+/**
+ * Lấy lại token + đặt lại cookie `aiev_token` NGAY (không đợi request JSON kế tiếp).
+ * Dùng khi <audio>/<video> nhận 401: thẻ media không tự thử lại được, còn cookie có
+ * thể đã mất/hết hạn giữa phiên (xóa dữ liệu trang, mở lại tab cũ sau khi đổi token).
+ */
+export async function refreshMediaSession(): Promise<boolean> {
+  if (typeof window === "undefined" || uploadTokenFromUrl()) return false;
+  dropToken();
+  return (await ensureToken()) !== null;
+}
+
 async function ensureToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
   if (apiToken) return apiToken;
@@ -1261,6 +1272,22 @@ export const deleteProjectAsset = (projectId: string, file: string) =>
   request<void>(
     `/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(file)}`,
     { method: "DELETE" }
+  );
+
+export interface SplitMediaResult {
+  audioRelPath: string | null;
+  cuts: number[];
+  durationSec: number;
+}
+
+/** Tách âm thanh ra file riêng + dò các điểm chuyển cảnh của video bằng ffmpeg. */
+export const splitProjectMedia = (
+  projectId: string,
+  body: { srcVideo: string; detectScenes?: boolean; extractAudio?: boolean; sceneThreshold?: number }
+) =>
+  post<SplitMediaResult>(
+    `/api/projects/${encodeURIComponent(projectId)}/split-media`,
+    body
   );
 
 /**
@@ -4134,11 +4161,19 @@ export interface TimelineMusic {
   /** Giây 0..10 - bỏ trống = 0.5s / 1s như trước, 0 = không fade */
   fadeInSec?: number;
   fadeOutSec?: number;
+  playbackRate?: number;
+  startFrom?: number;
+  loop?: boolean;
+  muted?: boolean;
+  duckRampSec?: number;
   [key: string]: unknown;
 }
 
 export interface TimelineAudio {
   voice: string | null;
+  voiceVolume?: number;
+  voiceSpeed?: number;
+  voiceMuted?: boolean;
   sfx: TimelineSfx[];
   music: TimelineMusic | null;
   [key: string]: unknown;
@@ -4582,7 +4617,7 @@ export interface CrawlVideoItem {
   thumbnail: string | null;
 }
 
-export const getCrawlStatus = () => request<CrawlStatus>("/crawl/status");
+export const getCrawlStatus = () => request<CrawlStatus>("/api/crawl/status");
 
 export const searchCrawlVideos = (body: {
   platform: string;
@@ -4591,7 +4626,7 @@ export const searchCrawlVideos = (body: {
   useBrowserCookies?: boolean;
 }) =>
   post<{ platform: string; count: number; items: CrawlVideoItem[] }>(
-    "/crawl/search",
+    "/api/crawl/search",
     body
   );
 
@@ -4606,7 +4641,7 @@ export const downloadCrawlVideo = (body: {
     relPath: string;
     sizeBytes: number;
     projectId: string | null;
-  }>("/crawl/download", body);
+  }>("/api/crawl/download", body);
 
 export interface OnlineLibraryItem {
   id: string;
@@ -4625,7 +4660,7 @@ export const searchOnlineLibrary = (body: {
   limit?: number;
 }) =>
   post<{ category: string; query: string; count: number; items: OnlineLibraryItem[] }>(
-    "/online-library/search",
+    "/api/online-library/search",
     body
   );
 
@@ -4642,4 +4677,4 @@ export const downloadOnlineLibraryItem = (body: {
     relPath: string;
     sizeBytes: number;
     projectId: string | null;
-  }>("/online-library/download", body);
+  }>("/api/online-library/download", body);

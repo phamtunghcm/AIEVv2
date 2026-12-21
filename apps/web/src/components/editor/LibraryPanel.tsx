@@ -28,21 +28,28 @@ import {
   Pause,
   Play,
   Plus,
+  Scissors,
+  Search,
   SearchX,
+  Trash2,
   Upload,
   Video,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/Button";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { IconButton } from "@/components/IconButton";
 import { MediaPreviewModal } from "@/components/MediaPreviewModal";
+import { ClipCutterModal, type CutItem, type CutSegment } from "./ClipCutterModal";
+import { useAudioPreview } from "./useAudioPreview";
 import { Segmented } from "@/components/Segmented";
 import { Skeleton } from "@/components/Skeleton";
 import { Toolbar } from "@/components/Toolbar";
 import {
+  deleteProjectAsset,
   getAssets,
   getLibraryMusic,
   getLibrarySfx,
@@ -102,6 +109,10 @@ export function LibraryPanel({
   refreshKey,
   onAdd,
   onUpload,
+  onDeleted,
+  onCutSegments,
+  onCutMixed,
+  onSearchOnline,
   uploading,
   aiPanel,
 }: {
@@ -117,6 +128,14 @@ export function LibraryPanel({
   onAdd: (item: LibraryItem, track?: DropTrack) => void;
   /** File chọn từ nút "Tải lên" - trang tải tuần tự vào assets của project */
   onUpload: (files: File[]) => void;
+  /** Báo cho trang biết file vừa bị xóa (đường dẫn tương đối project, vd assets/x.mp4) */
+  onDeleted?: (relPath: string) => void;
+  /** Cắt nhiều đoạn từ 1 video và ráp nối tiếp vào Timeline */
+  onCutSegments?: (file: FileInfo, segments: CutSegment[]) => void;
+  /** Ráp giỏ đoạn từ nhiều video theo đúng thứ tự trộn (1 lần = 1 bước hoàn tác) */
+  onCutMixed?: (items: CutItem[]) => void;
+  /** Mở Kho Online ở tab tìm kiếm nhạc/SFX để nghe thử trước khi tải về project */
+  onSearchOnline?: (category: "audio" | "sfx") => void;
   /** Đang có lượt tải lên chạy (nút bận) */
   uploading: boolean;
   /** Nội dung tab "AI" (tạo ảnh / cảnh trám) - vắng thì không có tab này */
@@ -214,35 +233,43 @@ export function LibraryPanel({
     if (tab === "music" && music === null) void loadLibrary("music");
   }, [collapsed, tab, imports, sfx, music, loadLibrary]);
 
-  // ---- nghe thử: một <audio> dùng chung
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
-
-  const stop = useCallback(() => {
-    const el = audioRef.current;
-    if (el) {
-      el.pause();
-      el.removeAttribute("src");
-      el.load();
-    }
-    setPlaying(null);
-  }, []);
+  // ---- nghe thử: hook dùng chung (1 bản phát cùng lúc cho cả editor, có trạng thái + lỗi)
+  const preview = useAudioPreview();
+  const playing = preview.status === "playing" || preview.status === "loading" ? preview.activeKey : null;
+  const stop = preview.stop;
 
   const togglePlay = (row: Row) => {
-    const el = audioRef.current;
-    if (!el || !row.audioUrl) return;
-    if (playing === row.key) {
-      stop();
-      return;
+    if (!row.audioUrl) return;
+    preview.toggle(row.key, row.audioUrl);
+  };
+
+  // ---- xóa asset của project
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Hàng đang chờ xác nhận xóa (modal dùng chung, thay window.confirm chặn luồng)
+  const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
+
+  const handleDelete = async (row: Row) => {
+    if (row.item.source !== "project" || readOnly || deletingKey !== null) return;
+    setPendingDelete(null);
+    setDeletingKey(row.key);
+    setDeleteError(null);
+    try {
+      await deleteProjectAsset(projectId, row.preview.name);
+      setAssets((prev) => (prev ? prev.filter((f) => f.relPath !== row.preview.relPath) : null));
+      if (playing === row.key) stop();
+      onDeleted?.(projectRelPath(row.preview.relPath, projectId));
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeletingKey(null);
     }
-    el.pause();
-    el.src = row.audioUrl;
-    setPlaying(row.key);
-    el.play().catch(() => setPlaying((p) => (p === row.key ? null : p)));
   };
 
   // ---- xem trước: bấm vào tên món nào cũng mở modal (ảnh/video/audio)
   const [previewFile, setPreviewFile] = useState<FileInfo | null>(null);
+  const [cutterFile, setCutterFile] = useState<FileInfo | null>(null);
   const openPreview = (row: Row) => {
     stop(); // modal tự phát - đừng để hai tiếng chồng nhau
     setPreviewFile(row.preview);
@@ -253,10 +280,6 @@ export function LibraryPanel({
   useEffect(() => {
     if (collapsed) stop();
   }, [collapsed, stop]);
-  useEffect(() => {
-    const el = audioRef.current;
-    return () => el?.pause();
-  }, []);
 
   // ---- danh sách đang hiện
   const q = fold(query.trim());
@@ -359,7 +382,13 @@ export function LibraryPanel({
 
   // ---------------------------------------------------------------- vẽ
 
-  const audio = <audio ref={audioRef} preload="none" onEnded={() => setPlaying(null)} onError={() => setPlaying(null)} hidden />;
+  // Lỗi nghe thử (hết phiên / không thấy file...) hiện ngay trên cột, không im lặng
+  const audio =
+    preview.status === "error" && preview.error ? (
+      <p role="alert" className="shrink-0 text-meta text-[var(--danger)]">
+        {preview.error}
+      </p>
+    ) : null;
 
   if (collapsed) {
     return (
@@ -461,7 +490,13 @@ export function LibraryPanel({
                   aria-pressed={isPlaying}
                   onClick={() => togglePlay(row)}
                 >
-                  {isPlaying ? <Pause size={13} strokeWidth={2} /> : <Play size={13} strokeWidth={2} />}
+                  {isPlaying && preview.status === "loading" ? (
+                    <Loader2 size={13} strokeWidth={2} className="animate-spin" />
+                  ) : isPlaying ? (
+                    <Pause size={13} strokeWidth={2} />
+                  ) : (
+                    <Play size={13} strokeWidth={2} />
+                  )}
                 </IconButton>
               )}
               {/* Ảnh/video: thêm làm layer chồng tại playhead - đường bàn phím của
@@ -474,6 +509,34 @@ export function LibraryPanel({
                   onClick={() => onAdd(row.item, "layer")}
                 >
                   <Layers size={13} strokeWidth={2} />
+                </IconButton>
+              )}
+              {row.item.source === "project" && row.preview.kind === "video" && onCutSegments && (
+                <IconButton
+                  label={`Cắt chọn đoạn từ ${row.title}`}
+                  size="sm"
+                  disabled={readOnly || busyKey !== null}
+                  onClick={() => {
+                    stop();
+                    setCutterFile(row.preview);
+                  }}
+                >
+                  <Scissors size={13} strokeWidth={2} />
+                </IconButton>
+              )}
+              {row.item.source === "project" && (
+                <IconButton
+                  label={`Xóa ${row.title}`}
+                  size="sm"
+                  disabled={readOnly || busyKey !== null || deletingKey !== null}
+                  onClick={() => setPendingDelete(row)}
+                  className="text-[var(--text-muted)] hover:text-[var(--danger)]"
+                >
+                  {deletingKey === row.key ? (
+                    <Loader2 size={13} strokeWidth={2} className="animate-spin" />
+                  ) : (
+                    <Trash2 size={13} strokeWidth={2} />
+                  )}
                 </IconButton>
               )}
               <IconButton
@@ -501,6 +564,16 @@ export function LibraryPanel({
     <aside id="editor-library" className="editor-library" aria-label={t("editor.library.title")}>
       {audio}
       <MediaPreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
+      {onCutSegments && (
+        <ClipCutterModal
+          file={cutterFile}
+          files={(assets ?? []).filter((f) => f.kind === "video")}
+          onSelectFile={(f) => setCutterFile(f)}
+          onClose={() => setCutterFile(null)}
+          onInsert={onCutSegments}
+          onInsertMixed={onCutMixed}
+        />
+      )}
       <div className="flex shrink-0 items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
           <Library size={16} strokeWidth={1.75} className="text-[var(--text-muted)]" aria-hidden="true" />
@@ -561,8 +634,9 @@ export function LibraryPanel({
           { value: "music", label: t("editor.library.tab-music") },
           ...(aiPanel ? [{ value: "ai" as const, label: t("editor.library.tab-ai") }] : []),
         ]}
-        className="shrink-0"
+        className="shrink-0 !flex-nowrap overflow-x-auto [&>button]:shrink-0 [&>button]:px-2 [&>button]:py-1 [&>button]:text-xs"
       />
+      {deleteError && <ErrorBanner message="Không xóa được file" detail={deleteError} />}
       {/* Tab AI giữ MOUNT khi sang tab khác (chỉ ẩn): lượt tạo ảnh đang chờ vẫn
           theo dõi tiếp và chèn ảnh khi xong */}
       {aiPanel && (
@@ -575,6 +649,17 @@ export function LibraryPanel({
           {/* Toolbar tự có mb-3 (nó vốn đứng trên một bảng) - ở đây cột đã có gap */}
           <div className="shrink-0 [&>div]:mb-0">
             <Toolbar search={{ value: query, onChange: setQuery, placeholder: t("editor.library.search") }}>
+              {(tab === "music" || tab === "sfx") && onSearchOnline && (
+                <Button
+                  variant="secondary"
+                  small
+                  onClick={() => onSearchOnline(tab === "music" ? "audio" : "sfx")}
+                  className="w-full justify-center"
+                >
+                  <Search size={13} strokeWidth={2} />
+                  {tab === "music" ? "Tìm & nghe thử nhạc online" : "Tìm thêm SFX online"}
+                </Button>
+              )}
               {tab === "sfx" && sfxTags.length > 0 && (
                 <select
                   className="input h-8 w-full"
@@ -600,6 +685,13 @@ export function LibraryPanel({
       <p className="min-w-0 shrink-0 text-meta text-[var(--text-muted)] [overflow-wrap:anywhere]">
         {readOnly ? t("editor.library.readonly") : t("editor.drop.library-hint")}
       </p>
+      <ConfirmDeleteModal
+        open={pendingDelete !== null}
+        description={pendingDelete ? `Xóa "${pendingDelete.title}" khỏi thư viện project?` : undefined}
+        busy={deletingKey !== null}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => pendingDelete && void handleDelete(pendingDelete)}
+      />
     </aside>
   );
 }

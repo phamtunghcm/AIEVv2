@@ -92,14 +92,19 @@ export function maybeCreateVideoProxy(
         "96k",
         tmpAbs,
       ]);
-      const res = await execFileCaptureAll("ffmpeg", args, { timeoutMs: 300_000 });
+      // Timeout cố định 5 phút làm file 4K lớn (vd 1,4GB) bị giết giữa chừng, lần sau
+      // lại thử lại mãi mà không bao giờ xong → tính theo dung lượng (≥ 5 phút, +15 phút/GB: HEVC 4K giải mã bằng CPU chậm hơn thời gian thực khi máy bận)
+      const timeoutMs = Math.max(300_000, Math.round((st.size / 1024 ** 3) * 900_000) + 300_000);
+      const res = await execFileCaptureAll("ffmpeg", args, { timeoutMs });
       if (res.code === 0 && fs.existsSync(tmpAbs)) {
         fs.renameSync(tmpAbs, dstAbs);
-      } else if (fs.existsSync(tmpAbs)) {
-        fs.unlinkSync(tmpAbs);
+      } else {
+        console.warn(`[proxy] tạo proxy thất bại ${key} (exit ${res.code}, timeout ${Math.round(timeoutMs / 1000)}s)`);
+        if (fs.existsSync(tmpAbs)) fs.unlinkSync(tmpAbs);
       }
-    } catch {
+    } catch (err) {
       // Proxy là tối ưu phụ trợ - lỗi không làm hỏng upload hay project
+      console.warn(`[proxy] lỗi khi tạo proxy ${key}`, err);
     } finally {
       inFlight.delete(key);
     }

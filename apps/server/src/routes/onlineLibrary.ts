@@ -17,6 +17,29 @@ export interface OnlineLibraryItem {
   durationSec: number | null;
 }
 
+/**
+ * Nguồn có thật sự tải/phát được không? Internet Archive liệt kê cả item "mượn/khóa"
+ * (302 → 401), Wikimedia thỉnh thoảng trả file đã xóa. Dò 1 byte đầu (theo redirect)
+ * để KHÔNG hiện ra bài mà bấm ▶ Thử/Tải vào Project cũng hỏng - trước đây người dùng
+ * thấy danh sách đầy đủ nhưng bài nào cũng im lặng.
+ */
+async function isPlayable(url: string): Promise<boolean> {
+  try {
+    const r = await fetch(url, {
+      headers: { "User-Agent": "AIEVv2/2.0 (local-studio)", Range: "bytes=0-0" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(6_000),
+    });
+    // Không đọc hết thân (file nhiều chục MB) - hủy ngay sau khi có header
+    void r.body?.cancel().catch(() => undefined);
+    if (r.status !== 200 && r.status !== 206) return false;
+    const ct = (r.headers.get("content-type") ?? "").toLowerCase();
+    return !ct.startsWith("text/") && !ct.includes("json");
+  } catch {
+    return false;
+  }
+}
+
 function sanitizeFileName(raw: string, ext: string): string {
   const base = toKebabAscii(raw).slice(0, 48) || `asset-${Date.now()}`;
   return `${base}.${ext.replace(/^\./, "")}`;
@@ -89,7 +112,74 @@ router.post("/search", async (req, res) => {
     }
   }
 
-  // 2. Nguồn công khai thật không cần API key: Wikimedia Commons (Audio / Video / Image)
+  // 2. Internet Archive (mediatype:audio) - miễn phí, không cần API key, trả MP3 nghe & tải trực tiếp
+  if ((category === "audio" || category === "sfx") && results.length < limit) {
+    try {
+      // -access-restricted-item: bỏ item mượn/khóa (tải về trả 401, không nghe thử được)
+      const iaQuery = `${query} AND mediatype:audio AND format:"VBR MP3" AND -access-restricted-item:true`;
+      const iaUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
+        iaQuery,
+      )}&fl[]=identifier&fl[]=title&rows=${limit}&output=json`;
+      const r = await fetch(iaUrl, {
+        headers: { "User-Agent": "AIEVv2/2.0 (local-studio)" },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (r.ok) {
+        const json = (await r.json()) as {
+          response?: { docs?: Array<{ identifier?: string; title?: string }> };
+        };
+        const docs = (json.response?.docs ?? []).slice(0, limit);
+        const resolved = await Promise.all(
+          docs.map(async (doc) => {
+            if (!doc.identifier) return null;
+            try {
+              const metaRes = await fetch(
+                `https://archive.org/metadata/${encodeURIComponent(doc.identifier)}/files`,
+                {
+                  headers: { "User-Agent": "AIEVv2/2.0 (local-studio)" },
+                  signal: AbortSignal.timeout(5_000),
+                },
+              );
+              if (!metaRes.ok) return null;
+              const metaJson = (await metaRes.json()) as {
+                result?: Array<{ name?: string; length?: string; format?: string }>;
+              };
+              const files = (metaJson.result ?? []).filter((f) => f.name?.toLowerCase().endsWith(".mp3"));
+              // Ưu tiên bản "VBR MP3" gốc có độ dài; file .mp3 đầu tiên có thể là bản phụ
+              const mp3 = files.find((f) => f.format === "VBR MP3" && f.length) ?? files[0];
+              if (!mp3?.name) return null;
+              const dlUrl = `https://archive.org/download/${encodeURIComponent(
+                doc.identifier,
+              )}/${mp3.name.split("/").map(encodeURIComponent).join("/")}`;
+              const dur = mp3.length ? Number(mp3.length) : null;
+              return {
+                id: `ia-${doc.identifier}`,
+                category,
+                title: (typeof doc.title === "string" && doc.title) || doc.identifier,
+                source: "Internet Archive",
+                previewUrl: dlUrl,
+                downloadUrl: dlUrl,
+                ext: "mp3",
+                durationSec: dur && Number.isFinite(dur) ? Math.round(dur) : null,
+              } satisfies OnlineLibraryItem;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        const found: OnlineLibraryItem[] = [];
+        for (const x of resolved) if (x) found.push(x);
+        const playable = await Promise.all(found.map((x) => isPlayable(x.previewUrl)));
+        found.forEach((item, i) => {
+          if (playable[i] && results.length < limit) results.push(item);
+        });
+      }
+    } catch {
+      // fallback to Wikimedia below
+    }
+  }
+
+  // 3. Nguồn công khai thật không cần API key: Wikimedia Commons (Audio / Video / Image)
   if (results.length < limit) {
     try {
       const mimeFilter =
@@ -112,7 +202,9 @@ router.post("/search", async (req, res) => {
           const info = p.imageinfo?.[0];
           if (!info?.url) continue;
           const cleanTitle = p.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "");
-          const urlExt = info.url.split(".").pop()?.split("?")[0]?.toLowerCase() || (category === "audio" || category === "sfx" ? "ogg" : category === "video" ? "webm" : "jpg");
+          const cleanUrl = info.url.split("?")[0].split("#")[0];
+          const urlExt = cleanUrl.split(".").pop()?.toLowerCase() || (category === "audio" || category === "sfx" ? "ogg" : category === "video" ? "webm" : "jpg");
+          if (!(await isPlayable(info.url))) continue;
           results.push({
             id: `wm-${p.pageid}`,
             category,

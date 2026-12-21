@@ -1,10 +1,11 @@
 "use client";
 
-import { Download, Flame, Globe, Search } from "lucide-react";
+import { AlertTriangle, Download, Flame, Globe, Loader2, Pause, Play, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
+import { useAudioPreview } from "./useAudioPreview";
 import {
   downloadCrawlVideo,
   downloadOnlineLibraryItem,
@@ -20,14 +21,18 @@ export function OnlineHubModal({
   open,
   onClose,
   projectId,
+  initialTab = "crawl",
+  initialCategory = "audio",
   onAssetDownloaded,
 }: {
   open: boolean;
   onClose: () => void;
   projectId: string;
+  initialTab?: "crawl" | "library";
+  initialCategory?: "audio" | "sfx" | "video" | "image";
   onAssetDownloaded: (relPath: string, fileName: string) => void;
 }) {
-  const [tab, setTab] = useState<"crawl" | "library">("crawl");
+  const [tab, setTab] = useState<"crawl" | "library">(initialTab);
 
   // Crawl state
   const [crawlStatus, setCrawlStatus] = useState<CrawlStatus | null>(null);
@@ -41,24 +46,30 @@ export function OnlineHubModal({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   // Library state
-  const [libCat, setLibCat] = useState<"audio" | "sfx" | "video" | "image">("audio");
+  const [libCat, setLibCat] = useState<"audio" | "sfx" | "video" | "image">(initialCategory);
   const [libQuery, setLibQuery] = useState("piano");
   const [libLimit, setLibLimit] = useState(10);
   const [libBusy, setLibBusy] = useState(false);
   const [libError, setLibError] = useState<string | null>(null);
   const [libItems, setLibItems] = useState<OnlineLibraryItem[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // Nhạc/SFX nghe thử qua hook chung (trạng thái + lỗi rõ ràng); video/ảnh vẫn xem ở khung bên dưới
+  const audioPreview = useAudioPreview();
 
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setNotice(null);
+      setTab(initialTab);
+      setLibCat(initialCategory);
       getCrawlStatus().then(setCrawlStatus).catch(() => {});
     } else {
       setPreviewUrl(null);
+      audioPreview.stop();
     }
-  }, [open]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stop ổn định; chỉ chạy theo open/tab
+  }, [open, initialTab, initialCategory]);
 
   const runCrawlSearch = async () => {
     if (!crawlQuery.trim() || crawlBusy) return;
@@ -102,6 +113,7 @@ export function OnlineHubModal({
   };
 
   const runLibSearch = async () => {
+    audioPreview.stop(); // kết quả mới - bài đang nghe thử không còn trong danh sách
     if (!libQuery.trim() || libBusy) return;
     setLibBusy(true);
     setLibError(null);
@@ -323,11 +335,13 @@ export function OnlineHubModal({
 
             {libError && <Banner tone="danger" message={libError} />}
 
-            {previewUrl && (
+            {audioPreview.status === "error" && audioPreview.error && (
+              <Banner tone="danger" message={audioPreview.error} />
+            )}
+
+            {previewUrl && libCat !== "audio" && libCat !== "sfx" && (
               <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] p-2">
-                {libCat === "audio" || libCat === "sfx" ? (
-                  <audio src={previewUrl} controls autoPlay className="w-full" />
-                ) : libCat === "video" ? (
+                {libCat === "video" ? (
                   <video src={previewUrl} controls autoPlay className="max-h-40 w-full rounded" />
                 ) : (
                   <img src={previewUrl} alt="Preview" className="max-h-40 rounded object-contain" />
@@ -348,9 +362,30 @@ export function OnlineHubModal({
                     </div>
                   </div>
                   <div className="flex shrink-0 gap-1.5">
-                    <Button variant="secondary" onClick={() => setPreviewUrl(it.previewUrl)}>
-                      ▶ Thử
-                    </Button>
+                    {(() => {
+                      const isAudio = libCat === "audio" || libCat === "sfx";
+                      const state = isAudio && audioPreview.activeKey === it.id ? audioPreview.status : "idle";
+                      return (
+                        <Button
+                          variant="secondary"
+                          aria-pressed={state === "playing" || state === "loading"}
+                          onClick={() =>
+                            isAudio ? audioPreview.toggle(it.id, it.previewUrl) : setPreviewUrl(it.previewUrl)
+                          }
+                        >
+                          {state === "loading" ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : state === "playing" ? (
+                            <Pause size={14} />
+                          ) : state === "error" ? (
+                            <AlertTriangle size={14} />
+                          ) : (
+                            <Play size={14} />
+                          )}
+                          {state === "playing" ? "Dừng" : state === "loading" ? "Đang tải..." : "Thử"}
+                        </Button>
+                      );
+                    })()}
                     <Button
                       disabled={downloadingId === it.id}
                       onClick={() => void runLibDownload(it)}
