@@ -5,19 +5,20 @@
  * an toàn, mặc định, khung hình/màu/âm lượng. Tách khỏi Inspector.tsx cho file bớt dài.
  */
 
-import { FlipHorizontal2, FlipVertical2, RotateCcw } from "lucide-react";
+import { CopyCheck, FlipHorizontal2, FlipVertical2, RotateCcw } from "lucide-react";
 import { defaultFontSizePx, LAYER_DEFAULTS } from "@engine/layerGeometry";
+import { CUE_SCALE_MAX, CUE_SCALE_MIN } from "@engine/manifest";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { IconButton } from "@/components/IconButton";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
 import { FilterChip } from "@/components/Toolbar";
-import { type TimelinePreview, type TimelineScene } from "@/lib/api";
+import { type TimelineCueTransform, type TimelinePreview, type TimelineScene } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { type EditOptions } from "./EditorContext";
-import { fmtNumber, SliderField } from "./fields";
-import { type TimelineLayer, patchScene } from "./ops";
+import { useEditor, type EditOptions } from "./EditorContext";
+import { fmtNumber, NumberField, SliderField } from "./fields";
+import { applyCueTransformToAll, cueTransformOf, type TimelineLayer, patchScene, setCueDuration, setCueStart, setCueTransform, type CueKind } from "./ops";
 import { TYPING_COALESCE_MS } from "./store";
 import type { InspectorActions } from "./Inspector";
 
@@ -581,3 +582,132 @@ export function MediaLength({ path, preview }: { path: string; preview: Timeline
 
 export const baseName = (path: string | null | undefined): string =>
   path ? (path.split(/[\\/]/).pop() ?? path) : "";
+
+
+// ================================================================ cue chung
+
+export function CueTimingFields({
+  kind,
+  index,
+  from,
+  duration,
+  idPrefix,
+}: {
+  kind: "captions" | "subtitles" | "overlays";
+  index: number;
+  from: number;
+  duration: number;
+  idPrefix: string;
+}) {
+  const { t } = useT();
+  const { fps, edit } = useEditor();
+  const key = (field: string) => typing(`${kind}:${index}:${field}`);
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <NumberField
+        id={`${idPrefix}-start`}
+        label={t("editor.cue.start")}
+        unit="s"
+        value={from / fps}
+        min={0}
+        onCommit={(sec) => edit((tl) => setCueStart(tl, kind, index, Math.round(sec * fps)), key("start"))}
+      />
+      <NumberField
+        id={`${idPrefix}-dur`}
+        label={t("editor.cue.duration")}
+        unit="s"
+        value={duration / fps}
+        min={1 / fps}
+        onCommit={(sec) =>
+          edit((tl) => setCueDuration(tl, kind, index, Math.max(1, Math.round(sec * fps))), key("dur"))
+        }
+      />
+    </div>
+  );
+}
+
+
+/**
+ * Vị trí & cỡ của MỘT cue so với chỗ neo mặc định của track (engine:
+ * components/cueTransform.ts). Kéo trên khung xem trước ghi cùng field này;
+ * "Áp dụng cho tất cả" chép sang mọi cue cùng loại - karaoke cả trăm cụm thì
+ * không ai kéo từng cụm.
+ */
+export function CuePositionSection({
+  kind,
+  index,
+  cue,
+  idPrefix,
+}: {
+  kind: CueKind;
+  index: number;
+  cue: { transform?: unknown };
+  idPrefix: string;
+}) {
+  const { t } = useT();
+  const { edit } = useEditor();
+  const tr = readRecord(cue.transform) as TimelineCueTransform;
+  const x = typeof tr.x === "number" ? tr.x : 0;
+  const y = typeof tr.y === "number" ? tr.y : 0;
+  const scale = typeof tr.scale === "number" ? tr.scale : 1;
+  const moved = x !== 0 || y !== 0 || scale !== 1;
+  const key = (field: string) => typing(`${kind}:${index}:transform:${field}`);
+  const set = (patch: { x?: number; y?: number; scale?: number }, field: string) =>
+    edit((tl) => setCueTransform(tl, kind, index, { ...cueTransformOf(tl, kind, index), ...patch }), key(field));
+  const allLabel =
+    kind === "captions"
+      ? t("editor.cue.apply-all-caption")
+      : kind === "subtitles"
+        ? t("editor.cue.apply-all-subtitle")
+        : t("editor.cue.apply-all-overlay");
+
+  return (
+    <Panel
+      title={t("editor.cue.position")}
+      actions={moved ? <ResetButton onClick={() => edit((tl) => setCueTransform(tl, kind, index, null))} /> : undefined}
+    >
+      <p className="text-meta text-[var(--text-muted)]">{t("editor.cue.position-hint")}</p>
+      <div className="grid grid-cols-3 gap-3">
+        <NumberField
+          id={`${idPrefix}-x`}
+          label={t("editor.cue.x")}
+          unit="%"
+          digits={1}
+          step={0.5}
+          value={x * 100}
+          min={-100}
+          max={100}
+          onCommit={(v) => set({ x: v / 100 }, "x")}
+        />
+        <NumberField
+          id={`${idPrefix}-y`}
+          label={t("editor.cue.y")}
+          unit="%"
+          digits={1}
+          step={0.5}
+          value={y * 100}
+          min={-100}
+          max={100}
+          onCommit={(v) => set({ y: v / 100 }, "y")}
+        />
+        <NumberField
+          id={`${idPrefix}-scale`}
+          label={t("editor.cue.scale")}
+          unit="%"
+          digits={0}
+          step={1}
+          value={scale * 100}
+          min={CUE_SCALE_MIN * 100}
+          max={CUE_SCALE_MAX * 100}
+          onCommit={(v) => set({ scale: v / 100 }, "scale")}
+        />
+      </div>
+      <div>
+        <Button variant="secondary" small onClick={() => edit((tl) => applyCueTransformToAll(tl, kind, index))}>
+          <CopyCheck size={14} strokeWidth={2} />
+          {allLabel}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
