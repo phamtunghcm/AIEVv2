@@ -3,7 +3,7 @@
  * ngữ cảnh, kẹp số, patch nông, thao tác mảng, sinh id. Không phụ thuộc module nào
  * khác trong thư mục này (tránh vòng import) - chỉ kiểu từ API.
  */
-import type { TimelineScene } from "@/lib/api";
+import type { Timeline, TimelineScene } from "@/lib/api";
 
 /** Thông tin ngoài timeline mà vài thao tác cần (fps, độ dài file media thật). */
 export interface OpsContext {
@@ -90,3 +90,22 @@ export function sceneIdFromFile(scenes: TimelineScene[], relPath: string): strin
   const base = kebab || "scene";
   return scenes.some((s) => s.id === base) ? uniqueSceneId(scenes, base) : base;
 }
+
+/** Kiểu thao tác chung: loại cue và phần tử đang chọn. */
+export type CueKind = "captions" | "subtitles" | "overlays";
+export type CueSelKind = "caption" | "subtitle" | "overlay";
+
+/**
+ * Phần tử đang chọn. Scene và layer theo `id` (đổi thứ tự / đổi lớp không lạc),
+ * phần còn lại theo chỉ số.
+ */
+export type Selection =
+  | { kind: "scene"; id: string }
+  | { kind: "layer"; id: string }
+  | { kind: CueSelKind; index: number }
+  | { kind: "sfx"; index: number }
+  | { kind: "music" }
+  | { kind: "voice" };
+
+export const sceneIndexById = (tl: Timeline, id: string): number =>
+  tl.scenes.findIndex((s) => s.id === id);
