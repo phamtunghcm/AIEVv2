@@ -2893,7 +2893,6 @@ export const vi: Record<string, string> = {
   "editor.transport.pause": "Tạm dừng (Space)",
   "editor.transport.safe-zone": "Khung an toàn TikTok / Reels",
   "editor.transport.speed": "Tốc độ phát: {rate}× (bấm để đổi)",
-  "editor.transport.fullscreen": "Xem toàn màn hình",
   "editor.timeline.title": "Timeline",
   "editor.timeline.length": "Dài {time}",
   "editor.timeline.snap-hint": "Kéo để dời, kéo mép để cắt · giữ Alt để tắt hít",

@@ -326,7 +326,6 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const clipboardRef = useRef<ClipboardEntry | null>(null);
   const playerRef = useRef<PlayerRef | null>(null);
   const [shuttleRate, setShuttleRate] = useState<number>(1);
-  const stageRef = useRef<HTMLDivElement>(null);
   // Tốc độ do nút "Tốc độ phát" chọn - tách khỏi shuttleRate vì togglePlay/step đặt
   // shuttleRate về 1 mỗi lần phát (J/K/L chỉ là tăng tốc tạm thời)
   const [playSpeed, setPlaySpeed] = useState<number>(1);
@@ -2792,7 +2791,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
             }
           />
           <div className="editor-center">
-            <div className="editor-stage" ref={stageRef}>
+            <div className="editor-stage">
               {timeline.scenes.length > 0 ? (
                 <>
                   <PreviewPlayer
@@ -2845,12 +2844,6 @@ export function VideoEditor({ projectId }: { projectId: string }) {
               onSetRate={(r) => {
                 setPlaySpeed(r);
                 setShuttleRate(1);
-              }}
-              onFullscreen={() => {
-                const el = stageRef.current;
-                if (!el) return;
-                if (document.fullscreenElement) void document.exitFullscreen();
-                else void el.requestFullscreen().catch(() => undefined);
               }}
             />
           </div>

@@ -2900,7 +2900,6 @@ export const en: Record<string, string> = {
   "editor.transport.pause": "Pause (Space)",
   "editor.transport.safe-zone": "TikTok / Reels safe-zone guide",
   "editor.transport.speed": "Playback speed: {rate}× (click to change)",
-  "editor.transport.fullscreen": "Fullscreen preview",
   "editor.timeline.title": "Timeline",
   "editor.timeline.length": "Length {time}",
   "editor.timeline.snap-hint": "Drag to move, drag edges to trim · hold Alt to disable snapping",

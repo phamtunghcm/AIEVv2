@@ -7,7 +7,7 @@
  * trang thì không.
  */
 
-import { Gauge, Maximize, Pause, Play, ShieldCheck, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
+import { Gauge, Pause, Play, ShieldCheck, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
 import { IconButton } from "@/components/IconButton";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
@@ -26,7 +26,6 @@ export function Transport({
   safeZone = false,
   onToggleSafeZone,
   onSetRate,
-  onFullscreen,
 }: {
   totalFrames: number;
   onToggle: () => void;
@@ -37,7 +36,6 @@ export function Transport({
   onToggleSafeZone?: () => void;
   /** Đặt tốc độ phát (0.5 / 1 / 1.5 / 2) - bấm nút để chuyển vòng */
   onSetRate?: (rate: number) => void;
-  onFullscreen?: () => void;
 }) {
   const { t, tf } = useT();
   const { playback, fps, seek } = useEditor();
@@ -100,11 +98,6 @@ export function Transport({
             data-optional=""
           >
             <Gauge size={16} strokeWidth={1.75} />
-          </IconButton>
-        )}
-        {onFullscreen && (
-          <IconButton label={t("editor.transport.fullscreen")} disabled={disabled} onClick={onFullscreen}>
-            <Maximize size={16} strokeWidth={1.75} />
           </IconButton>
         )}
         {shuttleRate !== 0 && shuttleRate !== 1 && (
