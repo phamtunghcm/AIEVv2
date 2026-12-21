@@ -6,7 +6,8 @@
     "dev": "next dev -p 6868 -H 0.0.0.0",
     "build": "next build",
     "start": "next start -p 6868 -H 0.0.0.0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/components/editor/*.test.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
