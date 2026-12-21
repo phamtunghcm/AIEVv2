@@ -117,3 +117,43 @@ test("insertSceneAtFrame: id scene trùng bị từ chối (không đổi timeli
   const t = mk();
   assert.equal(insertSceneAtFrame(t, { ...newScene, id: "a" } as never, 60, spansOf(t), ctx), t);
 });
+
+test("copy/paste: bản sao sâu, dán nhiều lần không trùng id, cue bắt đầu tại playhead, karaoke dời theo", async () => {
+  const { copySelection, pasteClipboard, layersOf } = await import("./ops");
+  const t = normalizeTimeline({
+    scenes: [{ id: "a", srcVideo: "assets/a.mov", from: 0, to: 4 }],
+    captions: [{ from: 0, durationInFrames: 60, words: [{ text: "x", start: 0, end: 30 }, { text: "y", start: 30, end: 60 }] }],
+    subtitles: [{ from: 0, durationInFrames: 30, text: "s" }],
+    layers: [{ id: "l", kind: "shape", from: 0, durationInFrames: 30 }],
+    audio: { voice: null, sfx: [{ file: "k.mp3", atFrame: 5 }], music: { file: "m.mp3", volume: 0.2 } },
+  } as unknown as Timeline);
+  const sp = spansOf(t);
+  assert.equal(copySelection(t, { kind: "music" } as never), null);
+  assert.equal(copySelection(t, null), null);
+  assert.equal(copySelection(t, { kind: "scene", id: "zzz" }), null);
+
+  const clip = copySelection(t, { kind: "scene", id: "a" })!;
+  t.scenes[0].to = 99;
+  assert.equal((clip as { scene: { to: number } }).scene.to, 4, "clipboard là bản sao sâu");
+  t.scenes[0].to = 4;
+  const p1 = pasteClipboard(t, clip, 60, sp)!;
+  const p2 = pasteClipboard(p1.timeline, clip, 60, spansOf(p1.timeline))!;
+  assert.equal(new Set(p2.timeline.scenes.map((s) => s.id)).size, 3, "dán 2 lần ra 3 scene id khác nhau");
+
+  const cap = pasteClipboard(t, copySelection(t, { kind: "caption", index: 0 })!, 100, sp)!;
+  const pasted = cap.timeline.captions[1];
+  assert.equal(pasted.from, 100);
+  assert.deepEqual(pasted.words.map((w: { start: number }) => w.start), [100, 130]);
+
+  const lay = pasteClipboard(t, copySelection(t, { kind: "layer", id: "l" })!, 40, sp)!;
+  const ls = layersOf(lay.timeline);
+  assert.equal(ls.length, 2);
+  assert.equal(ls[1].from, 40);
+  assert.notEqual(ls[1].id, "l");
+
+  const sfx = pasteClipboard(t, copySelection(t, { kind: "sfx", index: 0 })!, 77, sp)!;
+  assert.equal(sfx.timeline.audio.sfx.at(-1)!.atFrame, 77);
+  const neg = pasteClipboard(t, copySelection(t, { kind: "subtitle", index: 0 })!, -50, sp)!;
+  assert.equal(neg.timeline.subtitles[0].from, 0);
+  assert.equal(pasteClipboard(t, clip, NaN, sp), null);
+});
