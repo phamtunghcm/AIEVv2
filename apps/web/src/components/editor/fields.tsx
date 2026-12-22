@@ -16,6 +16,7 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactN
 import { Field } from "@/components/Field";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
+import { BACKDROP_PALETTE, TEXT_PALETTE, useBrandColors } from "./palette";
 
 /** Số hiển thị gọn: tối đa `digits` chữ số thập phân, bỏ số 0 thừa. */
 export function fmtNumber(value: number, digits = 2): string {
@@ -435,11 +436,14 @@ export function ColorField({
   onClear,
   hint,
   disabled = false,
+  palette = "text",
 }: {
   id: string;
   label: ReactNode;
   value: string | null;
   fallback: string;
+  /** Bảng màu gợi ý: "text" (chữ/viền) hoặc "backdrop" (nền/khung). */
+  palette?: "text" | "backdrop";
   onChange: (value: string) => void;
   /** Xóa field (về mặc định). Bỏ trống = không cho xóa */
   onClear?: () => void;
@@ -450,6 +454,31 @@ export function ColorField({
   const { endCoalesce } = useEditor();
   // <input type=color> chỉ nhận #rrggbb - giá trị khác (rgba, tên màu) hiện bằng fallback
   const hex = value && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+  const brand = useBrandColors();
+  const groups = palette === "backdrop" ? BACKDROP_PALETTE : TEXT_PALETTE;
+  const pick = (c: string) => {
+    if (!disabled) onChange(c);
+  };
+  const Swatches = ({ label: rowLabel, colors }: { label: string; colors: string[] }) => (
+    <div className="flex flex-col gap-1">
+      <span className="text-meta text-[var(--text-muted)]">{rowLabel}</span>
+      <div className="flex flex-wrap gap-2">
+        {colors.map((c) => (
+          <button
+            key={c}
+            type="button"
+            title={c}
+            aria-label={c}
+            disabled={disabled}
+            aria-pressed={hex.toLowerCase() === c.toLowerCase() && value !== null}
+            onClick={() => pick(c)}
+            className="h-6 w-6 rounded-full border border-[var(--border)] transition-transform hover:scale-110 aria-pressed:ring-2 aria-pressed:ring-[var(--primary)]"
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+    </div>
+  );
   return (
     <Field label={label} htmlFor={id} hint={hint}>
       <div className="flex items-center gap-2">
@@ -475,6 +504,12 @@ export function ColorField({
             {t("editor.inspector2.color-clear")}
           </button>
         )}
+      </div>
+      <div className="mt-2 flex flex-col gap-2">
+        {brand.length > 0 && <Swatches label={t("editor.palette.brand")} colors={brand} />}
+        {groups.map((g) => (
+          <Swatches key={g.id} label={t(`editor.palette.${g.id}`)} colors={g.colors} />
+        ))}
       </div>
     </Field>
   );
