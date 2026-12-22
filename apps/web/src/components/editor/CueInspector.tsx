@@ -21,6 +21,8 @@ import { ColorField, NumberField, SliderField, TextField } from "./fields";
 import { insertCaptionWord, insertHighlightPart, patchCaptionWord, patchHighlightPart, patchOverlay, patchSubtitle, removeCaptionWord, removeHighlightPart, setCaptionText, setSubtitleStyle } from "./ops";
 import type { InspectorActions } from "./Inspector";
 import { typing, CueTimingFields, CuePositionSection } from "./inspectorShared";
+import { autoEmphasisAll, clearEmphasisAll, setSubtitleEmphasis, toggleSubtitleWord } from "./emphasisOps";
+import { autoPickEmphasis, normWord } from "@engine/emphasis";
 
 // ================================================================ karaoke
 
@@ -269,6 +271,81 @@ function SubtitleColorFields({
 
 // ================================================================ phụ đề
 
+/** Nhấn mạnh chữ trọng điểm: bấm từ để bật/tắt (thủ công) hoặc để máy tự chọn (tự động) */
+function EmphasisPanel({ index, cue, timeline, idPrefix }: { index: number; cue: TimelineSubtitleCue; timeline: Timeline; idPrefix: string }) {
+  const { edit } = useEditor();
+  const style = timeline.subtitleStyle ?? {};
+  const picked = new Set((Array.isArray(cue.emphasis) ? (cue.emphasis as string[]) : []).map(normWord));
+  const words = cue.text.split(/\s+/).filter(Boolean);
+  const emColor = typeof style.emphasisColor === "string" ? style.emphasisColor : "#FFD400";
+  return (
+    <Panel
+      title="Nhấn mạnh chữ trọng điểm"
+      actions={
+        picked.size ? (
+          <Button variant="secondary" small onClick={() => edit((tl) => setSubtitleEmphasis(tl, index, []))}>
+            <RotateCcw size={14} strokeWidth={2} />
+            Bỏ nhấn câu này
+          </Button>
+        ) : undefined
+      }
+    >
+      <Field label="Bấm vào từ muốn nhấn (thủ công)" hint="Từ được nhấn đổi màu, to hơn và nảy lên khi câu hiện. Sửa chữ phụ đề xong, từ nào còn trong câu vẫn giữ nhấn.">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Từ trong câu">
+          {words.map((w, i) => (
+            <button
+              key={`${w}-${i}`}
+              type="button"
+              className={`word-chip ${picked.has(normWord(w)) ? "is-hi" : ""}`}
+              aria-pressed={picked.has(normWord(w))}
+              onClick={() => edit((tl) => toggleSubtitleWord(tl, index, w))}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" small onClick={() => edit((tl) => setSubtitleEmphasis(tl, index, autoPickEmphasis(cue.text, 2)))}>
+          Tự chọn cho câu này
+        </Button>
+        <Button variant="secondary" small onClick={() => edit((tl) => autoEmphasisAll(tl, false))}>
+          Tự động cả video (giữ câu đã tự nhấn)
+        </Button>
+        <Button variant="secondary" small onClick={() => edit((tl) => clearEmphasisAll(tl))}>
+          Xóa hết nhấn mạnh
+        </Button>
+      </div>
+      <ColorField
+        id={`${idPrefix}-em-color`}
+        label="Màu chữ nhấn (cả video)"
+        value={emColor}
+        fallback="#FFD400"
+        palette="text"
+        onChange={(hex) => edit((tl) => setSubtitleStyle(tl, { emphasisColor: hex }), typing("subtitleStyle:emphasisColor"))}
+        onClear={() => edit((tl) => setSubtitleStyle(tl, { emphasisColor: undefined }))}
+      />
+      <SliderField
+        id={`${idPrefix}-em-scale`}
+        label="Độ phóng to chữ nhấn"
+        value={typeof style.emphasisScale === "number" ? style.emphasisScale : 1.12}
+        onChange={(v) => edit((tl) => setSubtitleStyle(tl, { emphasisScale: v }), typing("subtitleStyle:emphasisScale"))}
+        min={1}
+        max={1.6}
+        step={0.02}
+        scale={100}
+        unit="%"
+      />
+      <SwitchField
+        id={`${idPrefix}-em-pop`}
+        label="Chữ nhấn nảy lên khi hiện"
+        checked={style.emphasisPop !== false}
+        onChange={(v) => edit((tl) => setSubtitleStyle(tl, { emphasisPop: v ? undefined : false }))}
+      />
+    </Panel>
+  );
+}
+
 export function SubtitleForm({
   index,
   cue,
@@ -318,6 +395,7 @@ export function SubtitleForm({
         idPrefix={id}
       />
       <CuePositionSection kind="subtitles" index={index} cue={cue} idPrefix={id} />
+      <EmphasisPanel index={index} cue={cue} timeline={timeline} idPrefix={id} />
       <Panel
         title={t("editor.subtitle.style")}
         actions={

@@ -219,6 +219,8 @@ export const subtitleCueSchema = z.looseObject({
   durationInFrames: z.number().int().positive(),
   /** Đã xuống dòng sẵn bằng "\n" - SubtitleTrack render với white-space: pre-line */
   text: z.string().min(1),
+  /** Các TỪ trọng điểm được nhấn (so khớp theo từ, không phân biệt hoa/thường/dấu câu) - xem emphasis.ts */
+  emphasis: z.array(z.string()).optional(),
   transform: cueTransformSchema.optional(),
 });
 
@@ -238,6 +240,12 @@ export const subtitleStyleSchema = z.looseObject({
   backdropColor: z.string().optional(),
   blurPx: z.number().min(0).default(20),
   bottomPx: z.number().min(0).optional(),
+  /** Màu từ được nhấn (mặc định vàng #FFD400) */
+  emphasisColor: z.string().optional(),
+  /** Phóng to từ được nhấn, 1 = không phóng (mặc định 1.12) */
+  emphasisScale: z.number().min(1).max(1.6).optional(),
+  /** Từ được nhấn nảy lên khi hiện (mặc định bật) */
+  emphasisPop: z.boolean().optional(),
 });
 
 /** Một mẩu chữ trong thẻ highlight; `hi` = tô màu accent (key được nhấn). */

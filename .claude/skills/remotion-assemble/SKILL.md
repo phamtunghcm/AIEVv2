@@ -181,6 +181,13 @@ When a transition has an overlap, subtract that overlap while accumulating - for
    `z.looseObject` precisely so extra fields survive). Paths stay relative to the project folder with no
    `..` - the editor's server-side validator rejects anything else, and so does staging.
 
+8b. **Emphasis on key words.** Each key word of a sentence can be emphasised: a subtitle cue takes `emphasis: ["50%", "massage"]`
+   (the words themselves, matched case-insensitively and ignoring punctuation, so they survive text edits); a karaoke word
+   takes `hi: true`; a hook/overlay part takes `hi: true`. Pick 1-2 per sentence (numbers, prices, the benefit word), never
+   whole sentences. Track-wide look lives in `subtitleStyle`: `emphasisColor` (default `#FFD400`), `emphasisScale` (1-1.6,
+   default 1.12), `emphasisPop` (default on). The editor's "Tu chon" button uses the same heuristic
+   (`engines/remotion/src/emphasis.ts`), so do not undo a person's manual picks.
+
 9. **Asset paths**: Remotion code only loads through `staticFile()` - the backend stages assets into `engines/remotion/public/staging/<project>/` (hardlink) and writes the `staging/...` path into `props.resolved.json`; Remotion never reads an absolute path. This runs on Windows - always use `path.join` on the backend, never string concatenation.
 
    Inside the `Assemble` tree, get that `staticFile` through **`useMediaSrc()`** (`src/media.tsx`), never by calling `staticFile()` directly. The dashboard editor runs the same `Assemble` in `@remotion/player`, where there is no Remotion `public/`: it wraps the tree in `MediaResolverProvider` and maps project-relative paths to `/media/video-projects/<id>/...` and `fonts/...` to `/media/remotion-fonts/...`. A direct `staticFile()` (or one evaluated at module scope, like the old `vietnameseFontFaceCss` constant) renders fine through the CLI but 404s in the preview. The default resolver IS `staticFile`, so CLI renders produce the same frames as before. Poster/Thumbnail/brandFonts only render through the CLI and keep `staticFile`.

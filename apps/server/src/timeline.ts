@@ -595,6 +595,9 @@ function validateSubtitles(v: unknown, is: Issues): void {
     is.cueBase(c, p);
     if (c.transform !== undefined) validateCueTransform(c.transform, `${p}.transform`, is);
     if (!nonEmptyStr(c.text)) is.add(`${p}.text`, "text phải là chuỗi không rỗng");
+    if (c.emphasis !== undefined && !(Array.isArray(c.emphasis) && c.emphasis.every((w) => typeof w === "string"))) {
+      is.add(`${p}.emphasis`, "emphasis phải là mảng chuỗi (các từ được nhấn)");
+    }
   });
 }
 
@@ -611,6 +614,9 @@ function validateSubtitleStyle(v: unknown, is: Issues): void {
   is.optStr(v, "backdropColor", p);
   is.optNum(v, "blurPx", p, 0);
   is.optNum(v, "bottomPx", p, 0);
+  is.optStr(v, "emphasisColor", p);
+  is.optNum(v, "emphasisScale", p, 1, 1.6);
+  is.optBool(v, "emphasisPop", p);
 }
 
 function validateOverlays(v: unknown, is: Issues): void {

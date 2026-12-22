@@ -9,6 +9,7 @@ import {
 import type { SubtitleCue, SubtitleStyle } from "../manifest";
 import { useMediaSrc, type MediaResolver } from "../media";
 import { cueBoxAttrs, cueOffsetCss, cueScaleOf } from "./cueTransform";
+import { splitEmphasis } from "../emphasis";
 import { fadeInOut } from "./fade";
 import {
   useVietnameseFont,
@@ -162,6 +163,35 @@ const Cue: React.FC<{
 
   const stickerColor = style?.color ?? "#FF9800";
 
+  // Từ trọng điểm: đổi màu + phóng to + (tùy chọn) nảy lên lúc câu hiện. Lớp viền đen của
+  // sticker cũng phải phóng cùng cỡ để hai lớp chồng khít, chỉ khác là không đổi màu.
+  const emColor = style?.emphasisColor ?? "#FFD400";
+  const emScale = style?.emphasisScale ?? 1.12;
+  const emPop = style?.emphasisPop !== false;
+  const segments = splitEmphasis(cue.text, cue.emphasis);
+  const pop = emPop
+    ? interpolate(frame, [2, 7, 13], [1, 1.22, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+    : 1;
+  const renderText = (recolor: boolean): React.ReactNode =>
+    segments.map((seg, i) =>
+      seg.em ? (
+        <span
+          key={i}
+          style={{
+            display: "inline-block",
+            fontWeight: 900,
+            transform: `scale(${(emScale * pop).toFixed(3)})`,
+            transformOrigin: "50% 70%",
+            ...(recolor ? { color: emColor } : {}),
+          }}
+        >
+          {seg.t}
+        </span>
+      ) : (
+        <React.Fragment key={i}>{seg.t}</React.Fragment>
+      ),
+    );
+
   return (
     <AbsoluteFill
       style={{
@@ -217,7 +247,7 @@ const Cue: React.FC<{
                 paintOrder: "stroke fill",
               }}
             >
-              {cue.text}
+              {renderText(false)}
             </span>
             {/* Lớp trên: chữ vàng đậm + viền trắng mảnh */}
             <span
@@ -228,11 +258,11 @@ const Cue: React.FC<{
                 paintOrder: "stroke fill",
               }}
             >
-              {cue.text}
+              {renderText(true)}
             </span>
           </>
         ) : (
-          cue.text
+          renderText(true)
         )}
       </div>
     </AbsoluteFill>
