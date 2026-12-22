@@ -12,6 +12,7 @@
  * Lượt sửa khép lại thành một bước hoàn tác (store gộp các lần gõ cùng ô).
  */
 
+import { colorNameVi } from "./colorName";
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Field } from "@/components/Field";
 import { useT } from "@/lib/i18n";
@@ -470,8 +471,8 @@ export function ColorField({
           <button
             key={c}
             type="button"
-            title={c}
-            aria-label={c}
+            title={colorNameVi(c)}
+            aria-label={colorNameVi(c)}
             disabled={disabled}
             aria-pressed={hex.toLowerCase() === c.toLowerCase() && value !== null}
             onClick={() => pick(c)}
@@ -488,6 +489,7 @@ export function ColorField({
         <input
           id={id}
           type="color"
+          title={colorNameVi(hex)}
           className="input w-12 shrink-0 cursor-pointer p-1"
           value={hex}
           disabled={disabled}
