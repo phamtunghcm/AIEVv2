@@ -1,12 +1,13 @@
 "use client";
 
-import { Dna, Film, Loader2, Palette, Sparkles, Upload } from "lucide-react";
+import { Dna, Film, Loader2, Palette, Sparkles, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
 import { Panel } from "@/components/Panel";
 import { analyzeReferenceDna, uploadAsset, type ReferenceDna } from "@/lib/api";
+import { mergeDna } from "./dnaMerge";
 
 const ASPECTS = [
   { id: "all", label: "Toàn bộ phong cách (tổng thể)" },
@@ -38,41 +39,50 @@ export function ReferenceVideoModal({
   onApplyPrompt: (prompt: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [selected, setSelected] = useState<string[]>(["color", "subtitles", "effects"]);
   const [notes, setNotes] = useState("");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dna, setDna] = useState<ReferenceDna | null>(null);
-  const [dnaRel, setDnaRel] = useState<string | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
+  /** Kết quả đo theo từng file: khóa = tên + cỡ file */
+  const [results, setResults] = useState<Record<string, { rel: string; dna: ReferenceDna }>>({});
+  const [analyzing, setAnalyzing] = useState<string | null>(null);
 
+  const keyOf = (f: File) => `${f.name}:${f.size}`;
+  const relOf = (relPath: string) =>
+    relPath.startsWith("video-projects/") ? relPath.replace(`video-projects/${projectId}/`, "") : relPath;
+  const measured = files.map((f) => results[keyOf(f)]).filter(Boolean);
+  const merged = mergeDna(measured.map((m) => m.dna));
+
+  /** Tải + đo lần lượt từng file chưa đo (mỗi file vài chục giây) */
   const analyze = async () => {
-    if (!file || analyzing) return;
-    setAnalyzing(true);
+    if (!files.length || analyzing) return;
     setError(null);
     try {
-      const uploaded = await uploadAsset(file, "project", projectId);
-      const rel = uploaded.relPath.startsWith("video-projects/")
-        ? uploaded.relPath.replace(`video-projects/${projectId}/`, "")
-        : uploaded.relPath;
-      setDnaRel(rel);
-      setDna(await analyzeReferenceDna(projectId, rel));
+      for (const f of files) {
+        if (results[keyOf(f)]) continue;
+        setAnalyzing(f.name);
+        const rel = relOf((await uploadAsset(f, "project", projectId)).relPath);
+        const dna = await analyzeReferenceDna(projectId, rel);
+        setResults((prev) => ({ ...prev, [keyOf(f)]: { rel, dna } }));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setAnalyzing(false);
+      setAnalyzing(null);
     }
   };
 
-  const dnaPrompt = (d: ReferenceDna, rel: string) => {
+  const dnaPrompt = (d: ReferenceDna, rels: string[]) => {
     const c = d.colorAdjust;
     const lines = [
-      `[Làm theo DNA của ${d.kind === "video" ? "video" : "ảnh"} mẫu "${rel}"]`,
-      `Số đo THẬT đã phân tích (không đoán lại): khung ${d.aspect}, tone màu chủ đạo ${d.palette.join(" ")}.`,
+      rels.length > 1
+        ? `[Làm theo DNA CHUNG của ${rels.length} mẫu: ${rels.map((r) => `"${r}"`).join(", ")}]`
+        : `[Làm theo DNA của ${d.kind === "video" ? "video" : "ảnh"} mẫu "${rels[0]}"]`,
+      `Số đo THẬT đã phân tích${rels.length > 1 ? " (trung bình các mẫu)" : ""} (không đoán lại): khung ${d.aspect}, tone màu chủ đạo ${d.palette.join(" ")}.`,
       `- Màu (thang -1..1 của timeline): sáng ${c.brightness}, tương phản ${c.contrast}, bão hòa ${c.saturation}, nhiệt độ ${c.temperature}, tối viền ${c.vignette}.`,
     ];
-    if (d.cuts) lines.push(`- Nhịp cắt: ${d.cuts.count} cảnh trong ${d.durationSec}s, trung bình ${d.cuts.avgShotSec}s/cảnh (${d.cuts.pace}). Dựng video của project theo đúng nhịp này.`);
+    if (d.cuts) lines.push(`- Nhịp cắt: trung bình ${d.cuts.avgShotSec}s/cảnh (${d.cuts.pace}). Dựng video của project theo đúng nhịp này.`);
     if (d.audio?.meanDb != null) lines.push(`- Âm thanh: độ ồn ${d.audio.meanDb} LUFS, đỉnh ${d.audio.maxDb} dBTP - nhạc/giọng của project mix gần mức này.`);
     lines.push("Áp các thông số này sang video hiện tại (KHÔNG chèn file mẫu vào timeline).");
     if (notes.trim()) lines.push(`Ghi chú thêm: ${notes.trim()}`);
@@ -93,18 +103,17 @@ export function ReferenceVideoModal({
   };
 
   const handleSubmit = async () => {
-    if (!file || selected.length === 0 || uploading) return;
+    if (!files.length || selected.length === 0 || uploading) return;
     setUploading(true);
     setError(null);
     try {
-      const uploaded = await uploadAsset(file, "project", projectId);
-      const relPath = uploaded.relPath.startsWith("video-projects/")
-        ? uploaded.relPath.replace(`video-projects/${projectId}/`, "")
-        : uploaded.relPath;
+      const rels: string[] = [];
+      for (const f of files) rels.push(results[keyOf(f)]?.rel ?? relOf((await uploadAsset(f, "project", projectId)).relPath));
       const chosenLabels = ASPECTS.filter((a) => selected.includes(a.id)).map((a) => a.label);
+      const list = rels.map((r) => `"${r}"`).join(", ");
       const prompt = [
-        `[Học theo Video mẫu "${relPath}"]:`,
-        `Hãy phân tích video mẫu tại "${relPath}" (dùng ffprobe / trích frame kiểm tra màu sắc, ánh sáng, nhịp cắt, kiểu chữ/phụ đề, hiệu ứng và âm thanh) rồi áp dụng các yếu tố sau sang video hiện tại của project (KHÔNG chèn video mẫu vào timeline chính):`,
+        `[Học theo ${rels.length} mẫu: ${list}]:`,
+        `Hãy phân tích các mẫu tại ${list} (dùng ffprobe / trích frame kiểm tra màu sắc, ánh sáng, nhịp cắt, kiểu chữ/phụ đề, hiệu ứng và âm thanh), tìm điểm CHUNG của chúng rồi áp dụng các yếu tố sau sang video hiện tại của project (KHÔNG chèn file mẫu vào timeline chính):`,
         `- Các yếu tố cần làm theo: ${chosenLabels.join(", ")}.`,
         notes.trim() ? `- Ghi chú thêm: ${notes.trim()}` : "",
       ]
@@ -123,41 +132,58 @@ export function ReferenceVideoModal({
     <Modal open={open} onClose={onClose} title="Học phong cách từ Video mẫu" wide>
       <div className="flex flex-col gap-3">
         <p className="text-meta text-[var(--text-muted)]">
-          Tải lên 1 video mẫu bạn thích (TikTok, Reels, clip đối thủ hoặc clip cũ của kênh) và chọn những yếu tố muốn AI học theo.
+          Tải lên một hoặc nhiều video/ảnh mẫu bạn thích (TikTok, Reels, clip đối thủ hoặc clip cũ của kênh) và chọn những yếu tố muốn AI học theo.
         </p>
 
-        {/* Vùng chọn file video mẫu */}
-        <div className="flex items-center justify-between gap-3 rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--bg-subtle)]/60 p-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Film size={20} strokeWidth={1.75} className="shrink-0 text-[var(--primary)]" />
-            <div className="min-w-0">
+        {/* Vùng chọn nhiều file mẫu */}
+        <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--bg-subtle)]/60 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Film size={20} strokeWidth={1.75} className="shrink-0 text-[var(--primary)]" />
               <p className="truncate text-sm font-medium">
-                {file ? file.name : "Chưa chọn video/ảnh mẫu (.mp4, .mov, .jpg, .png)"}
+                {files.length ? `${files.length} mẫu đã chọn` : "Chưa chọn video/ảnh mẫu (chọn được nhiều file)"}
               </p>
-              {file && (
-                <p className="text-meta text-[var(--text-muted)]">
-                  {(file.size / (1024 * 1024)).toFixed(1)} MB
-                </p>
-              )}
             </div>
+            <Button variant="secondary" small onClick={() => inputRef.current?.click()}>
+              <Upload size={14} strokeWidth={1.75} />
+              {files.length ? "Thêm mẫu" : "Chọn mẫu"}
+            </Button>
+            <input
+              ref={inputRef}
+              type="file"
+              multiple
+              accept="video/*,image/*,.mp4,.mov,.mkv,.m4v"
+              hidden
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                setFiles((prev) => {
+                  const seen = new Set(prev.map(keyOf));
+                  return [...prev, ...picked.filter((f) => !seen.has(keyOf(f)))];
+                });
+              }}
+            />
           </div>
-          <Button variant="secondary" small onClick={() => inputRef.current?.click()}>
-            <Upload size={14} strokeWidth={1.75} />
-            {file ? "Đổi video khác" : "Chọn video mẫu"}
-          </Button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="video/*,image/*,.mp4,.mov,.mkv,.m4v"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              e.target.value = "";
-              setFile(f);
-              setDna(null);
-              setDnaRel(null);
-            }}
-          />
+          {files.map((f) => {
+            const done = results[keyOf(f)]?.dna;
+            return (
+              <div key={keyOf(f)} className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-meta">
+                  {f.name} · {(f.size / (1024 * 1024)).toFixed(1)} MB
+                  {done ? ` · ${done.aspect}${done.cuts ? `, nhịp ${done.cuts.pace}` : ", ảnh"}` : analyzing === f.name ? " · đang đo..." : ""}
+                </p>
+                <button
+                  type="button"
+                  aria-label={`Bỏ ${f.name}`}
+                  disabled={analyzing !== null || uploading}
+                  onClick={() => setFiles((prev) => prev.filter((x) => keyOf(x) !== keyOf(f)))}
+                  className="shrink-0 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-50"
+                >
+                  <X size={14} strokeWidth={1.75} />
+                </button>
+              </div>
+            );
+          })}
         </div>
 
         {/* Chọn các yếu tố muốn làm theo */}
@@ -201,16 +227,16 @@ export function ReferenceVideoModal({
           />
         </div>
 
-        {dna && dnaRel && (
-          <Panel title={`DNA đã đo (${dna.aspect}, ${dna.durationSec}s${dna.cuts ? `, ${dna.cuts.count} cảnh - nhịp ${dna.cuts.pace}` : ""})`}>
+        {merged && measured.length > 0 && (
+          <Panel title={measured.length > 1 ? `DNA chung của ${measured.length} mẫu${merged.cuts ? ` - nhịp ${merged.cuts.pace} (~${merged.cuts.avgShotSec}s/cảnh)` : ""}` : `DNA đã đo (${merged.aspect}, ${merged.durationSec}s${merged.cuts ? `, nhịp ${merged.cuts.pace}` : ""})`}>
             <div className="flex flex-wrap items-center gap-2">
-              {dna.palette.map((hex) => (
+              {merged.palette.map((hex) => (
                 <span key={hex} title={hex} className="h-5 w-8 rounded border border-[var(--border)]" style={{ background: hex }} />
               ))}
             </div>
             <p className="text-meta text-[var(--text-muted)]">
-              Sáng {dna.colorAdjust.brightness} · Tương phản {dna.colorAdjust.contrast} · Bão hòa {dna.colorAdjust.saturation} · Nhiệt độ {dna.colorAdjust.temperature} · Tối viền {dna.colorAdjust.vignette}
-              {dna.audio?.meanDb != null ? ` · Âm thanh ${dna.audio.meanDb} LUFS` : ""}
+              Sáng {merged.colorAdjust.brightness} · Tương phản {merged.colorAdjust.contrast} · Bão hòa {merged.colorAdjust.saturation} · Nhiệt độ {merged.colorAdjust.temperature} · Tối viền {merged.colorAdjust.vignette}
+              {merged.audio?.meanDb != null ? ` · Âm thanh ${merged.audio.meanDb} LUFS` : ""}
             </p>
             <div className="flex flex-wrap gap-2">
               {onApplyColor && (
@@ -218,12 +244,12 @@ export function ReferenceVideoModal({
                   variant="secondary"
                   small
                   onClick={() => {
-                    onApplyColor({ ...dna.colorAdjust });
+                    onApplyColor({ ...merged.colorAdjust });
                     onClose();
                   }}
                 >
                   <Palette size={14} strokeWidth={1.75} />
-                  Áp màu này cho mọi cảnh (xem ngay)
+                  Áp màu chung cho mọi cảnh (xem ngay)
                 </Button>
               )}
               <Button
@@ -231,7 +257,7 @@ export function ReferenceVideoModal({
                 small
                 disabled={aiDisabled}
                 onClick={() => {
-                  onApplyPrompt(dnaPrompt(dna, dnaRel));
+                  onApplyPrompt(dnaPrompt(merged, measured.map((m) => m.rel)));
                   onClose();
                 }}
               >
@@ -248,13 +274,13 @@ export function ReferenceVideoModal({
           <Button variant="secondary" onClick={onClose} disabled={uploading}>
             Hủy
           </Button>
-          <Button variant="secondary" disabled={!file || analyzing || uploading} onClick={() => void analyze()}>
-            {analyzing ? <Loader2 size={14} strokeWidth={2} className="animate-spin" /> : <Dna size={14} strokeWidth={2} />}
-            {analyzing ? "Đang đo DNA..." : "Phân tích DNA"}
+          <Button variant="secondary" disabled={!files.length || analyzing !== null || uploading} onClick={() => void analyze()}>
+            {analyzing !== null ? <Loader2 size={14} strokeWidth={2} className="animate-spin" /> : <Dna size={14} strokeWidth={2} />}
+            {analyzing !== null ? "Đang đo DNA..." : "Phân tích DNA"}
           </Button>
           <Button
             variant="primary"
-            disabled={!file || selected.length === 0 || uploading || aiDisabled}
+            disabled={!files.length || selected.length === 0 || uploading || aiDisabled}
             onClick={() => void handleSubmit()}
           >
             {uploading ? (
