@@ -9,7 +9,7 @@ import {
 import type { SubtitleCue, SubtitleStyle } from "../manifest";
 import { useMediaSrc, type MediaResolver } from "../media";
 import { cueBoxAttrs, cueOffsetCss, cueScaleOf } from "./cueTransform";
-import { splitEmphasis } from "../emphasis";
+import { emphasisSpanStyle, splitEmphasis } from "../emphasis";
 import { fadeInOut } from "./fade";
 import {
   useVietnameseFont,
@@ -167,8 +167,6 @@ const Cue: React.FC<{
 
   // Từ trọng điểm: đổi màu + phóng to + (tùy chọn) nảy lên lúc câu hiện. Lớp viền đen của
   // sticker cũng phải phóng cùng cỡ để hai lớp chồng khít, chỉ khác là không đổi màu.
-  const emColor = style?.emphasisColor ?? "#FFD400";
-  const emScale = style?.emphasisScale ?? 1.12;
   const emPop = style?.emphasisPop !== false;
   const segments = splitEmphasis(cue.text, cue.emphasis);
   const pop = emPop
@@ -177,18 +175,7 @@ const Cue: React.FC<{
   const renderText = (recolor: boolean): React.ReactNode =>
     segments.map((seg, i) =>
       seg.em ? (
-        <span
-          key={i}
-          style={{
-            display: "inline-block",
-            // transform không đổi bố cục: chừa lề để chữ phóng to không dính chữ bên cạnh
-            marginInline: `${((emScale - 1) * 0.5).toFixed(3)}em`,
-            fontWeight: 900,
-            transform: `scale(${(emScale * pop).toFixed(3)})`,
-            transformOrigin: "50% 70%",
-            ...(recolor ? { color: emColor } : {}),
-          }}
-        >
+        <span key={i} style={emphasisSpanStyle(style ?? {}, pop, recolor)}>
           {seg.t}
         </span>
       ) : (

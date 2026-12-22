@@ -10,7 +10,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { defaultFontSizePx, LAYER_DEFAULTS, layerBox, objectViewBoxCss } from "../layerGeometry";
-import { splitEmphasis } from "../emphasis";
+import { emphasisSpanStyle, splitEmphasis } from "../emphasis";
 import type { Layer } from "../manifest";
 import { useMediaErrorProps, useMediaSrc } from "../media";
 import { ColorBox } from "./ColorBox";
@@ -131,7 +131,6 @@ const TextContent: React.FC<{ layer: Layer }> = ({ layer }) => {
   const font = resolveSubtitleFont(st.fontFamily);
   const fontSize = st.fontSizePx ?? defaultFontSizePx(width, height);
   const frame = useCurrentFrame(); // 0 tại layer.from (đang trong <Sequence>)
-  const emScale = st.emphasisScale ?? 1.12;
   const emPop = st.emphasisPop === false ? 1 : interpolate(frame, [2, 7, 13], [1, 1.22, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const segments = splitEmphasis(layer.text ?? "", layer.emphasis);
   const tc = st.textCase;
@@ -166,17 +165,7 @@ const TextContent: React.FC<{ layer: Layer }> = ({ layer }) => {
     >
       {segments.map((seg, i) =>
         seg.em ? (
-          <span
-            key={i}
-            style={{
-              display: "inline-block",
-              marginInline: `${((emScale - 1) * 0.5).toFixed(3)}em`,
-              fontWeight: 900,
-              color: st.emphasisColor ?? "#FFD400",
-              transform: `scale(${(emScale * emPop).toFixed(3)})`,
-              transformOrigin: "50% 70%",
-            }}
-          >
+          <span key={i} style={emphasisSpanStyle(st, emPop)}>
             {seg.t}
           </span>
         ) : (

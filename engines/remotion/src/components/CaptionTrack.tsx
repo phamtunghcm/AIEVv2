@@ -70,7 +70,10 @@ const Word: React.FC<{ word: CaptionWord; frame: number; look: SharedLook }> = (
         transform: `scale(${scale * (word.hi && look.emScale ? look.emScale : 1)})`,
         transformOrigin: "center bottom",
         color,
-        fontWeight: word.hi ? 800 : 700,
+        fontWeight: word.hi ? (look.em?.emphasisWeight ?? 800) : 700,
+        ...(word.hi && look.em?.emphasisGlow ? { textShadow: `0 0 0.35em ${keyword}, 0 0 0.7em ${keyword}` } : {}),
+        ...(word.hi && look.em?.emphasisBg ? { backgroundColor: look.em.emphasisBg, borderRadius: "0.18em", padding: "0 0.18em" } : {}),
+        ...(word.hi && look.em?.emphasisUnderline ? { textDecoration: "underline", textDecorationThickness: "0.08em", textUnderlineOffset: "0.12em" } : {}),
         // Glow chỉ khi đang đọc tới — dùng drop-shadow trên chữ đặc (không
         // phải gradient text) nên text-shadow cũng được, nhưng drop-shadow
         // bám nét chữ đẹp hơn khi nằm trên footage nhiều chi tiết.

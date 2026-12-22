@@ -432,7 +432,11 @@ function validateLayers(v: unknown, is: Issues): void {
         is.optBool(st, "shadow", sp);
         is.optEnum(st, "textCase", sp, ["none", "upper", "lower", "capitalize"]);
         is.optStr(st, "emphasisColor", sp);
-        is.optNum(st, "emphasisScale", sp, 1, 1.6);
+        is.optNum(st, "emphasisScale", sp, 0.7, 2.5);
+        is.optNum(st, "emphasisWeight", sp, 400, 900);
+        is.optStr(st, "emphasisBg", sp);
+        is.optBool(st, "emphasisUnderline", sp);
+        is.optBool(st, "emphasisGlow", sp);
         is.optBool(st, "emphasisPop", sp);
       }
     }
@@ -623,7 +627,11 @@ function validateSubtitleStyle(v: unknown, is: Issues): void {
   is.optNum(v, "bottomPx", p, 0);
   is.optEnum(v, "textCase", p, ["none", "upper", "lower", "capitalize"]);
   is.optStr(v, "emphasisColor", p);
-  is.optNum(v, "emphasisScale", p, 1, 1.6);
+  is.optNum(v, "emphasisScale", p, 0.7, 2.5);
+  is.optNum(v, "emphasisWeight", p, 400, 900);
+  is.optStr(v, "emphasisBg", p);
+  is.optBool(v, "emphasisUnderline", p);
+  is.optBool(v, "emphasisGlow", p);
   is.optBool(v, "emphasisPop", p);
 }
 

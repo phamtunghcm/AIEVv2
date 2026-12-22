@@ -1,3 +1,4 @@
+import type { EmphasisLook } from "../emphasis";
 import type { SubtitleStyle } from "../manifest";
 import type { MediaResolver } from "../media";
 import { resolveSubtitleFont, SUBTITLE_DEFAULT_FONT_SIZE } from "./SubtitleTrack";
@@ -20,6 +21,8 @@ export interface SharedLook {
   backdrop?: { mode: "blur" | "solid" | "none" | "sticker-hana"; color?: string; blurPx: number };
   emColor?: string;
   emScale?: number;
+  /** Toàn bộ kiểu chữ nhấn (màu/độ phóng/đậm/nền/gạch chân/glow) */
+  em?: EmphasisLook;
 }
 
 export function sharedLook(style: SubtitleStyle | undefined): SharedLook {
@@ -36,6 +39,7 @@ export function sharedLook(style: SubtitleStyle | undefined): SharedLook {
     backdrop: overridden ? { mode: style.backdrop, color: style.backdropColor, blurPx: style.blurPx } : undefined,
     emColor: style.emphasisColor,
     emScale: style.emphasisScale,
+    em: style,
   };
 }
 

@@ -245,7 +245,14 @@ export const subtitleStyleSchema = z.looseObject({
   /** Màu từ được nhấn (mặc định vàng #FFD400) */
   emphasisColor: z.string().optional(),
   /** Phóng to từ được nhấn, 1 = không phóng (mặc định 1.12) */
-  emphasisScale: z.number().min(1).max(1.6).optional(),
+  emphasisScale: z.number().min(0.7).max(2.5).optional(),
+  /** Độ đậm chữ nhấn 400-900 (mặc định 900) */
+  emphasisWeight: z.number().min(400).max(900).optional(),
+  /** Nền tô quanh chữ nhấn (như bút dạ quang), bỏ trống = không nền */
+  emphasisBg: z.string().optional(),
+  emphasisUnderline: z.boolean().optional(),
+  /** Quầng sáng cùng màu quanh chữ nhấn */
+  emphasisGlow: z.boolean().optional(),
   /** Từ được nhấn nảy lên khi hiện (mặc định bật) */
   emphasisPop: z.boolean().optional(),
 });
@@ -353,7 +360,11 @@ export const layerStyleSchema = z.looseObject({
   /** Cùng bộ chọn chữ với phụ đề/hook: hoa-thường + kiểu chữ nhấn (xem subtitleStyleSchema) */
   textCase: z.enum(["none", "upper", "lower", "capitalize"]).optional(),
   emphasisColor: z.string().optional(),
-  emphasisScale: z.number().min(1).max(1.6).optional(),
+  emphasisScale: z.number().min(0.7).max(2.5).optional(),
+  emphasisWeight: z.number().min(400).max(900).optional(),
+  emphasisBg: z.string().optional(),
+  emphasisUnderline: z.boolean().optional(),
+  emphasisGlow: z.boolean().optional(),
   emphasisPop: z.boolean().optional(),
 });
 

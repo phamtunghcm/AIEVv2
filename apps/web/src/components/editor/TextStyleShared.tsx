@@ -45,11 +45,45 @@ export function EmphasisStyleFields({ id, style, set }: { id: string; style: Rec
         label="Độ phóng to chữ nhấn mạnh"
         value={typeof style.emphasisScale === "number" ? style.emphasisScale : 1.12}
         onChange={(v) => set({ emphasisScale: v }, "emphasisScale")}
-        min={1}
-        max={1.6}
+        min={0.7}
+        max={2.5}
         step={0.02}
         scale={100}
         unit="%"
+        hint="100% = bằng chữ thường; lớn hơn thì to hơn, nhỏ hơn 100% thì nhỏ hơn."
+      />
+      <Field label="Độ đậm chữ nhấn mạnh">
+        <Segmented
+          label="Độ đậm chữ nhấn mạnh"
+          value={String(typeof style.emphasisWeight === "number" ? style.emphasisWeight : 900)}
+          onChange={(v) => set({ emphasisWeight: v === "900" ? undefined : Number(v) })}
+          options={[
+            { value: "400", label: "Thường" },
+            { value: "700", label: "Đậm" },
+            { value: "900", label: "Rất đậm" },
+          ]}
+        />
+      </Field>
+      <ColorField
+        id={`${id}-em-bg`}
+        label="Nền tô chữ nhấn mạnh (như bút dạ quang)"
+        value={typeof style.emphasisBg === "string" ? style.emphasisBg : null}
+        fallback="#FF3D00"
+        palette="backdrop"
+        onChange={(hex) => set({ emphasisBg: hex }, "emphasisBg")}
+        onClear={() => set({ emphasisBg: undefined })}
+      />
+      <SwitchField
+        id={`${id}-em-underline`}
+        label="Gạch chân chữ nhấn mạnh"
+        checked={style.emphasisUnderline === true}
+        onChange={(v) => set({ emphasisUnderline: v ? true : undefined })}
+      />
+      <SwitchField
+        id={`${id}-em-glow`}
+        label="Quầng sáng quanh chữ nhấn mạnh"
+        checked={style.emphasisGlow === true}
+        onChange={(v) => set({ emphasisGlow: v ? true : undefined })}
       />
       <SwitchField
         id={`${id}-em-pop`}

@@ -83,3 +83,40 @@ export function autoPickEmphasis(text: string, max = 2): string[] {
     .sort((a, b) => a.i - b.i)
     .map((s) => s.w);
 }
+
+/** Kiểu chữ nhấn - cùng một bộ trường ở subtitleStyle và layer.style (xem manifest.ts) */
+export interface EmphasisLook {
+  emphasisColor?: string;
+  emphasisScale?: number;
+  emphasisWeight?: number;
+  emphasisBg?: string;
+  emphasisUnderline?: boolean;
+  emphasisGlow?: boolean;
+  emphasisPop?: boolean;
+}
+
+export const EMPHASIS_DEFAULT_COLOR = "#FFD400";
+export const EMPHASIS_DEFAULT_SCALE = 1.12;
+
+/**
+ * CSS của một từ được nhấn, dùng chung cho phụ đề/hook/layer chữ để bốn nơi ra HÌNH GIỐNG NHAU.
+ * `pop` = hệ số nảy theo frame (1 = đứng yên). `recolor=false` cho lớp viền dưới của sticker
+ * (cần cùng cỡ để chồng khít nhưng không đổi màu).
+ */
+export function emphasisSpanStyle(look: EmphasisLook, pop: number, recolor = true): Record<string, string | number> {
+  const scale = look.emphasisScale ?? EMPHASIS_DEFAULT_SCALE;
+  const color = look.emphasisColor ?? EMPHASIS_DEFAULT_COLOR;
+  const bg = recolor ? look.emphasisBg : undefined;
+  return {
+    display: "inline-block",
+    // transform không đổi bố cục: chừa lề để chữ phóng to không dính chữ bên cạnh
+    marginInline: `${(Math.max(0, scale - 1) * 0.5 + (bg ? 0.08 : 0)).toFixed(3)}em`,
+    fontWeight: look.emphasisWeight ?? 900,
+    transform: `scale(${(scale * pop).toFixed(3)})`,
+    transformOrigin: "50% 70%",
+    ...(recolor ? { color } : {}),
+    ...(bg ? { backgroundColor: bg, borderRadius: "0.18em", padding: "0 0.18em" } : {}),
+    ...(look.emphasisUnderline ? { textDecoration: "underline", textDecorationThickness: "0.08em", textUnderlineOffset: "0.12em" } : {}),
+    ...(look.emphasisGlow && recolor ? { textShadow: `0 0 0.35em ${color}, 0 0 0.7em ${color}` } : {}),
+  };
+}

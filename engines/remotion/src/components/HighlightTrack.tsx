@@ -9,7 +9,7 @@ import {
 import type { HighlightCue, SubtitleStyle } from "../manifest";
 import { useMediaSrc } from "../media";
 import { cueBoxAttrs, cueOffsetCss, cueScaleOf } from "./cueTransform";
-import { splitEmphasis } from "../emphasis";
+import { emphasisSpanStyle, splitEmphasis } from "../emphasis";
 import { fadeInOut } from "./fade";
 import { backdropOverride, sharedLook } from "./sharedStyle";
 import { useVietnameseFont, VIETNAMESE_FONT_FAMILY, vietnameseFontFaceCss } from "./vietnameseFont";
@@ -176,18 +176,7 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean; style?:
             >
               {splitEmphasis(part.t, cue.emphasis).map((seg, k) =>
                 seg.em ? (
-                  <span
-                    key={k}
-                    style={{
-                      display: "inline-block",
-                      marginInline: `${(((look.emScale ?? 1.12) - 1) * 0.5).toFixed(3)}em`,
-                      fontWeight: 900,
-                      color: look.emColor ?? "#FFD400",
-                      filter: `drop-shadow(0 0 24px ${accent.glow})`,
-                      transform: `scale(${((look.emScale ?? 1.12) * emPop).toFixed(3)})`,
-                      transformOrigin: "50% 70%",
-                    }}
-                  >
+                  <span key={k} style={{ ...emphasisSpanStyle(style ?? {}, emPop), ...(style?.emphasisGlow ? {} : { filter: `drop-shadow(0 0 24px ${accent.glow})` }) }}>
                     {seg.t}
                   </span>
                 ) : (
