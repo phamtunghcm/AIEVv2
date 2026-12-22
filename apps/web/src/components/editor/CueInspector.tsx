@@ -6,7 +6,8 @@
  */
 
 import { AlertTriangle, Highlighter, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { checkBrandGuard } from "./brandGuard";
 import { Button } from "@/components/Button";
 import { Field, SwitchField } from "@/components/Field";
@@ -14,10 +15,10 @@ import { IconButton } from "@/components/IconButton";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
 import { FilterChip } from "@/components/Toolbar";
-import { SUBTITLE_FONTS, type Timeline, type TimelineCaptionCue, type TimelineHighlightCue, type TimelineSubtitleCue } from "@/lib/api";
+import { getProject, getStyles, SUBTITLE_FONTS, type Timeline, type TimelineCaptionCue, type TimelineHighlightCue, type TimelineSubtitleCue } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
-import { NumberField, TextField } from "./fields";
+import { ColorField, NumberField, TextField } from "./fields";
 import { insertCaptionWord, insertHighlightPart, patchCaptionWord, patchHighlightPart, patchOverlay, patchSubtitle, removeCaptionWord, removeHighlightPart, setCaptionText, setSubtitleStyle } from "./ops";
 import type { InspectorActions } from "./Inspector";
 import { typing, CueTimingFields, CuePositionSection } from "./inspectorShared";
@@ -183,6 +184,125 @@ export function CaptionForm({ index, cue }: { index: number; cue: TimelineCaptio
   );
 }
 
+
+// ================================================================ bảng màu phụ đề
+
+/** Màu preset cho chữ phụ đề (dữ liệu, không phải token UI). */
+const SUBTITLE_TEXT_PRESETS = ["#FFFFFF", "#FFE14D", "#F5E6C8", "#FF9800", "#FF5C5C", "#4ADE80", "#38BDF8", "#C084FC", "#000000"];
+const SUBTITLE_BACKDROP_PRESETS = ["#000000", "#0A1020", "#1F2937", "#7C2D12", "#14532D", "#1E3A8A", "#FFFFFF"];
+const BACKDROP_ALPHA = 0.6;
+
+function hexToRgba(hex: string, alpha: number): string {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+/** Màu brand (Style Design) của project đang mở - rỗng nếu chưa có/ lỗi mạng. */
+function useBrandColors(): string[] {
+  const params = useParams<{ id?: string }>();
+  const projectId = typeof params?.id === "string" ? params.id : null;
+  const [colors, setColors] = useState<string[]>([]);
+  useEffect(() => {
+    if (!projectId) return;
+    let alive = true;
+    (async () => {
+      try {
+        const [project, styles] = await Promise.all([getProject(projectId), getStyles()]);
+        const styleId = project.brief?.styleId ?? styles.defaultId;
+        const c = styles.styles.find((x) => x.id === styleId)?.colors;
+        if (alive && c) {
+          setColors(
+            [c.primary, c.secondary, c.accent, c.text, c.background].filter(
+              (v, i, a) => /^#[0-9a-fA-F]{6}$/.test(v) && a.indexOf(v) === i,
+            ),
+          );
+        }
+      } catch {
+        /* không có bảng màu brand thì vẫn dùng preset */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [projectId]);
+  return colors;
+}
+
+function SwatchRow({
+  label,
+  colors,
+  current,
+  onPick,
+}: {
+  label: string;
+  colors: string[];
+  current: string | null;
+  onPick: (hex: string) => void;
+}) {
+  if (colors.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-meta text-[var(--text-muted)]">{label}</span>
+      <div className="flex flex-wrap gap-2">
+        {colors.map((c) => (
+          <button
+            key={c}
+            type="button"
+            title={c}
+            aria-label={c}
+            aria-pressed={current?.toLowerCase() === c.toLowerCase()}
+            onClick={() => onPick(c)}
+            className="h-6 w-6 rounded-full border border-[var(--border)] aria-pressed:ring-2 aria-pressed:ring-[var(--primary)]"
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SubtitleColorFields({ id, style }: { id: string; style: Record<string, unknown> }) {
+  const { t } = useT();
+  const { edit } = useEditor();
+  const brand = useBrandColors();
+  const textColor = typeof style.color === "string" ? style.color : null;
+  const backdropColor = typeof style.backdropColor === "string" ? style.backdropColor : null;
+  const textPresets = useMemo(() => [...brand, ...SUBTITLE_TEXT_PRESETS.filter((c) => !brand.includes(c))], [brand]);
+  const setText = (hex: string) => edit((tl) => setSubtitleStyle(tl, { color: hex }), typing("subtitleStyle:color"));
+  const setBackdrop = (hex: string) =>
+    edit((tl) => setSubtitleStyle(tl, { backdropColor: hexToRgba(hex, BACKDROP_ALPHA) }), typing("subtitleStyle:backdropColor"));
+  return (
+    <>
+      <ColorField
+        id={`${id}-color`}
+        label={t("editor.subtitle.color")}
+        value={textColor}
+        fallback="#FFFFFF"
+        onChange={setText}
+        onClear={() => edit((tl) => setSubtitleStyle(tl, { color: undefined }))}
+      />
+      <SwatchRow label={t("editor.subtitle.color-palette")} colors={textPresets} current={textColor} onPick={setText} />
+      <ColorField
+        id={`${id}-backdrop-color`}
+        label={t("editor.subtitle.backdrop-color")}
+        value={backdropColor}
+        fallback="#0A1020"
+        hint={t("editor.subtitle.backdrop-color-hint")}
+        onChange={setBackdrop}
+        onClear={() => edit((tl) => setSubtitleStyle(tl, { backdropColor: undefined }))}
+      />
+      <SwatchRow
+        label={t("editor.subtitle.color-palette")}
+        colors={[...brand, ...SUBTITLE_BACKDROP_PRESETS.filter((c) => !brand.includes(c))]}
+        current={null}
+        onPick={setBackdrop}
+      />
+    </>
+  );
+}
+
 // ================================================================ phụ đề
 
 export function SubtitleForm({
@@ -320,6 +440,7 @@ export function SubtitleForm({
             ]}
           />
         </Field>
+        <SubtitleColorFields id={id} style={style} />
         <div className="grid grid-cols-2 gap-3">
           <NumberField
             id={`${id}-size`}
