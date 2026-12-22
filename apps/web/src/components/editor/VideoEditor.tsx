@@ -21,7 +21,7 @@
  * - phím tắt (không bao giờ khi đang gõ trong ô nhập).
  */
 
-import { Clapperboard, FileDown, Globe, History, Keyboard, LayoutDashboard } from "lucide-react";
+import { Clapperboard, FileDown, Globe, History, Keyboard, LayoutDashboard, ScrollText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -82,6 +82,7 @@ import { CommandPaletteModal, type CommandAction } from "./CommandPaletteModal";
 import { HandoffModal } from "./HandoffModal";
 import { OnlineHubModal } from "./OnlineHubModal";
 import { EditorErrorBoundary } from "./EditorErrorBoundary";
+import { SubtitleScriptModal } from "./SubtitleScriptModal";
 import { EDITOR_OVERWRITE_LABEL, HistoryModal, type RestoreOutcome } from "./HistoryModal";
 import { Inspector, primaryTextFieldId, type InspectorActions } from "./Inspector";
 import {
@@ -239,6 +240,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [scriptOpen, setScriptOpen] = useState(false);
   /** Món thư viện đang được thêm (chép file vào project / đo độ dài) */
   const [libraryBusy, setLibraryBusy] = useState<{ key: string; name: string; importing: boolean } | null>(null);
   const [libraryError, setLibraryError] = useState<{ message: string; detail?: string } | null>(null);
@@ -1746,6 +1748,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
         onSelect: () => setOnlineHubOpen(true),
       },
       { id: "history", label: t("editor.menu.history"), icon: History, onSelect: () => setHistoryOpen(true) },
+      { id: "subtitle-script", label: t("editor.script.title"), icon: ScrollText, onSelect: () => setScriptOpen(true) },
       {
         id: "export-xml",
         label: t("editor.menu.export-xml"),
@@ -2143,6 +2146,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           label: "Xuất video chất lượng cao (Final)",
           disabled: renderStarting || renderDisabled,
           onSelect: () => void startRender("final"),
+        },
+        {
+          id: "subtitle-script",
+          group: "Xuất & Hệ thống",
+          label: t("editor.script.title"),
+          onSelect: () => setScriptOpen(true),
         },
         {
           id: "history",
@@ -2644,6 +2653,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
             setAssetsTick((k) => k + 1);
             requestRefetch();
           }}
+        />
+        <SubtitleScriptModal
+          open={scriptOpen}
+          onClose={() => setScriptOpen(false)}
+          timeline={timeline}
+          readOnly={readOnly}
         />
         <HistoryModal
           open={historyOpen}
