@@ -3175,6 +3175,8 @@ export const en: Record<string, string> = {
   "editor.timeline.block-missing": "{name}: file not found ({file})",
   "editor.media.missing": "File not found: {file}. The player shows an empty frame here - copy the file back into the project or replace it.",
   "editor.player.media-missing": "{n} media file(s) are missing or can't be played by the browser - those parts show an empty frame.",
+  "editor.player.media-pill": "{n} media missing / not rendered",
+  "editor.player.media-dismiss": "Dismiss notice",
   "editor.transport.time-hint": "minutes:seconds.frames - the number after the dot is the frame within the second ({fps} fps), not hundredths",
   "editor.history.overwrite-note": "The other tab's/AI's version right before \"Keep mine\" overwrote it - restore this if you overwrote by mistake.",
   "editor.timeline.resize-value": "{px}px tall",

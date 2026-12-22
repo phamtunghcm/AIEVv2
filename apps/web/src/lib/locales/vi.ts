@@ -3168,6 +3168,8 @@ export const vi: Record<string, string> = {
   "editor.timeline.block-missing": "{name}: file không tồn tại ({file})",
   "editor.media.missing": "File không tồn tại: {file}. Trình phát hiện khung trống ở chỗ này - chép lại file vào project, hoặc thay bằng file khác.",
   "editor.player.media-missing": "{n} file media không có hoặc trình duyệt không phát được - phần đó hiện khung trống.",
+  "editor.player.media-pill": "{n} media thiếu / chưa render",
+  "editor.player.media-dismiss": "Đóng thông báo",
   "editor.transport.time-hint": "phút:giây.khung hình - số sau dấu chấm là khung hình trong giây ({fps} khung/giây), không phải phần trăm giây",
   "editor.history.overwrite-note": "Bản của tab khác/AI ngay trước khi bị ghi đè bằng \"Giữ bản của tôi\" - khôi phục bản này nếu ghi đè nhầm.",
   "editor.timeline.resize-value": "Cao {px}px",

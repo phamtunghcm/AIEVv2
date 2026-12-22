@@ -505,23 +505,23 @@ export function PreviewPlayer({
           </ul>
         </div>
       )}
-      <div className="flex items-center gap-1.5 rounded-full border border-[var(--danger)]/40 bg-[var(--surface)]/90 px-2.5 py-1 text-xs text-[var(--danger)] shadow-sm backdrop-blur">
+      <div className="flex items-center gap-2 rounded-full border border-[var(--danger)]/40 bg-[var(--surface)]/90 px-2.5 py-1 text-xs text-[var(--danger)] shadow-sm backdrop-blur">
         <AlertTriangle size={12} strokeWidth={2} className="shrink-0" />
         <button
           type="button"
           onClick={() => setDetailOpen((v) => !v)}
           className="truncate font-medium hover:underline"
         >
-          {broken.length} media thiếu / chưa render
+          {tf("editor.player.media-pill", { n: broken.length })}
         </button>
         <button
           type="button"
-          aria-label="Đóng thông báo"
+          aria-label={t("editor.player.media-dismiss")}
           onClick={() => {
             setDismissedKey(brokenKey);
             setDetailOpen(false);
           }}
-          className="ml-0.5 rounded-full p-0.5 hover:bg-[var(--danger)]/15"
+          className="ml-0.5 rounded-full p-1 hover:bg-[var(--danger)]/15"
         >
           <X size={12} strokeWidth={2} />
         </button>
