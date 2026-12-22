@@ -165,7 +165,7 @@ async function runFfmpeg(args: string[]): Promise<void> {
 // Tạo / sửa / xóa
 // ---------------------------------------------------------------------------
 
-function cleanName(raw: unknown): string {
+export function cleanName(raw: unknown): string {
   const name = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
   if (!name) {
     throw new HttpError(400, "VOICE_NAME_REQUIRED", "Đặt tên cho giọng trước khi lưu");
@@ -180,7 +180,7 @@ function cleanName(raw: unknown): string {
   return name;
 }
 
-function cleanNote(raw: unknown): string {
+export function cleanNote(raw: unknown): string {
   const note = typeof raw === "string" ? raw.trim() : "";
   if (note.length > MAX_NOTE_CHARS) {
     throw new HttpError(
@@ -192,7 +192,7 @@ function cleanNote(raw: unknown): string {
   return note;
 }
 
-function cleanGender(raw: unknown): TtsGender {
+export function cleanGender(raw: unknown): TtsGender {
   if (raw === undefined || raw === null || raw === "") return "trung-tinh";
   if (!GENDERS.includes(raw as TtsGender)) {
     throw new HttpError(400, "INVALID_GENDER", `gender phải là một trong: ${GENDERS.join(", ")}`);
@@ -207,7 +207,7 @@ function cleanGender(raw: unknown): TtsGender {
  * phải qua toKebabAscii (bỏ dấu, chỉ còn a-z0-9-) và phải qua được isKebabCase.
  * Tên toàn ký tự lạ ("???") cho ra chuỗi rỗng - lúc đó dùng "giong" làm nền.
  */
-function makeId(name: string, taken: Set<string>): string {
+export function makeId(name: string, taken: Set<string>): string {
   const base = toKebabAscii(name) || "giong";
   if (!isKebabCase(base)) {
     throw new HttpError(400, "INVALID_VOICE_NAME", `Tên giọng không dùng được làm id: "${name}"`);
