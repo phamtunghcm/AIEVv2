@@ -267,6 +267,8 @@ export const highlightCueSchema = z.looseObject({
   /** Nhãn nhỏ in hoa phía trên (vd "Sự kiện"), bỏ trống thì không hiện */
   kicker: z.string().optional(),
   parts: z.array(highlightPartSchema).min(1),
+  /** Các TỪ trọng điểm được nhấn trong chữ của thẻ (như subtitleCue.emphasis) - bổ sung cho `parts[].hi` */
+  emphasis: z.array(z.string()).optional(),
   /** "main" = thẻ lớn có gạch accent (key chính); "sub" = pill nhỏ (key phụ) */
   tier: z.enum(["main", "sub"]).optional(),
   /** Màu nhấn: "hot" = đỏ/cam primary, "cool" = xanh accent */

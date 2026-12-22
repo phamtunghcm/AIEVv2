@@ -21,7 +21,7 @@ import { ColorField, NumberField, SliderField, TextField } from "./fields";
 import { insertCaptionWord, insertHighlightPart, patchCaptionWord, patchHighlightPart, patchOverlay, patchSubtitle, removeCaptionWord, removeHighlightPart, setCaptionText, setSubtitleStyle } from "./ops";
 import type { InspectorActions } from "./Inspector";
 import { typing, CueTimingFields, CuePositionSection } from "./inspectorShared";
-import { autoEmphasisAll, clearEmphasisAll, setSubtitleEmphasis, toggleSubtitleWord } from "./emphasisOps";
+import { autoCaptionCue, autoEmphasisAll, clearEmphasisAll, overlayText, setOverlayEmphasis, setSubtitleEmphasis, toggleCaptionWordHi, toggleOverlayWord, toggleSubtitleWord } from "./emphasisOps";
 import { autoPickEmphasis, normWord } from "@engine/emphasis";
 
 // ================================================================ karaoke
@@ -181,6 +181,7 @@ export function CaptionForm({ index, cue, timeline }: { index: number; cue: Time
         </Panel>
       )}
       <CuePositionSection kind="captions" index={index} cue={cue} idPrefix={id} />
+      <EmphasisPanel kind="captions" index={index} timeline={timeline} />
       <TextStylePanel timeline={timeline} idPrefix={id} />
     </>
   );
@@ -460,34 +461,71 @@ function TextStylePanel({ timeline, idPrefix: id, withBottom = false }: { timeli
   );
 }
 
-/** Nhấn mạnh chữ trọng điểm: bấm từ để bật/tắt (thủ công) hoặc để máy tự chọn (tự động) */
-function EmphasisPanel({ index, cue, timeline, idPrefix }: { index: number; cue: TimelineSubtitleCue; timeline: Timeline; idPrefix: string }) {
+type EmphasisKind = "subtitles" | "overlays" | "captions";
+
+/**
+ * Nhấn mạnh chữ trọng điểm - CÙNG MỘT panel cho phụ đề, hook và karaoke: bấm từ để bật/tắt
+ * (thủ công) hoặc để máy tự chọn. Khác nhau chỉ ở chỗ lưu: phụ đề/hook lưu `emphasis` (danh sách
+ * từ), karaoke lưu `hi` trên từng từ vì đã có mốc thời gian theo từ.
+ */
+function EmphasisPanel({ kind, index, timeline }: { kind: EmphasisKind; index: number; timeline: Timeline }) {
   const { edit } = useEditor();
-  const style = timeline.subtitleStyle ?? {};
-  const picked = new Set((Array.isArray(cue.emphasis) ? (cue.emphasis as string[]) : []).map(normWord));
-  const words = cue.text.split(/\s+/).filter(Boolean);
-  const emColor = typeof style.emphasisColor === "string" ? style.emphasisColor : "#FFD400";
+  let words: string[] = [];
+  let picked: boolean[] = [];
+  if (kind === "captions") {
+    const cue = timeline.captions[index];
+    words = cue?.words.map((w) => w.text) ?? [];
+    picked = cue?.words.map((w) => w.hi === true) ?? [];
+  } else {
+    const cue = kind === "subtitles" ? timeline.subtitles[index] : timeline.overlays[index];
+    const text = kind === "subtitles" ? (cue as TimelineSubtitleCue | undefined)?.text ?? "" : cue ? overlayText(cue as TimelineHighlightCue) : "";
+    const set = new Set((Array.isArray(cue?.emphasis) ? (cue?.emphasis as string[]) : []).map(normWord));
+    words = text.split(/\s+/).filter(Boolean);
+    picked = words.map((w) => set.has(normWord(w)));
+  }
+  const toggle = (w: string, i: number) =>
+    edit((tl) =>
+      kind === "subtitles" ? toggleSubtitleWord(tl, index, w) : kind === "overlays" ? toggleOverlayWord(tl, index, w) : toggleCaptionWordHi(tl, index, i),
+    );
+  const autoThis = () =>
+    edit((tl) => {
+      if (kind === "captions") return autoCaptionCue(tl, index, 2);
+      const text = kind === "subtitles" ? tl.subtitles[index]?.text ?? "" : tl.overlays[index] ? overlayText(tl.overlays[index]) : "";
+      const picks = autoPickEmphasis(text, 2);
+      return kind === "subtitles" ? setSubtitleEmphasis(tl, index, picks) : setOverlayEmphasis(tl, index, picks);
+    });
+  const clearThis = () =>
+    edit((tl) => {
+      if (kind === "captions") {
+        const cue = tl.captions[index];
+        if (!cue) return tl;
+        const captions = tl.captions.slice();
+        captions[index] = { ...cue, words: cue.words.map((w) => ({ ...w, hi: undefined })) };
+        return { ...tl, captions };
+      }
+      return kind === "subtitles" ? setSubtitleEmphasis(tl, index, []) : setOverlayEmphasis(tl, index, []);
+    });
   return (
     <Panel
       title="Nhấn mạnh chữ trọng điểm"
       actions={
-        picked.size ? (
-          <Button variant="secondary" small onClick={() => edit((tl) => setSubtitleEmphasis(tl, index, []))}>
+        picked.some(Boolean) ? (
+          <Button variant="secondary" small onClick={clearThis}>
             <RotateCcw size={14} strokeWidth={2} />
             Bỏ nhấn câu này
           </Button>
         ) : undefined
       }
     >
-      <Field label="Bấm vào từ muốn nhấn (thủ công)" hint="Từ được nhấn đổi màu, to hơn và nảy lên khi câu hiện. Sửa chữ phụ đề xong, từ nào còn trong câu vẫn giữ nhấn.">
+      <Field label="Bấm vào từ muốn nhấn (thủ công)" hint="Từ được nhấn đổi màu, to hơn và nảy lên khi hiện. Màu, độ phóng chỉnh ở bảng Kiểu chữ chung bên dưới.">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Từ trong câu">
           {words.map((w, i) => (
             <button
               key={`${w}-${i}`}
               type="button"
-              className={`word-chip ${picked.has(normWord(w)) ? "is-hi" : ""}`}
-              aria-pressed={picked.has(normWord(w))}
-              onClick={() => edit((tl) => toggleSubtitleWord(tl, index, w))}
+              className={`word-chip ${picked[i] ? "is-hi" : ""}`}
+              aria-pressed={picked[i]}
+              onClick={() => toggle(w, i)}
             >
               {w}
             </button>
@@ -495,7 +533,7 @@ function EmphasisPanel({ index, cue, timeline, idPrefix }: { index: number; cue:
         </div>
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" small onClick={() => edit((tl) => setSubtitleEmphasis(tl, index, autoPickEmphasis(cue.text, 2)))}>
+        <Button variant="secondary" small onClick={autoThis}>
           Tự chọn cho câu này
         </Button>
         <Button variant="secondary" small onClick={() => edit((tl) => autoEmphasisAll(tl, false))}>
@@ -542,7 +580,7 @@ export function SubtitleForm({
         idPrefix={id}
       />
       <CuePositionSection kind="subtitles" index={index} cue={cue} idPrefix={id} />
-      <EmphasisPanel index={index} cue={cue} timeline={timeline} idPrefix={id} />
+      <EmphasisPanel kind="subtitles" index={index} timeline={timeline} />
       <TextStylePanel timeline={timeline} idPrefix={id} withBottom />
     </>
   );
@@ -619,6 +657,7 @@ export function OverlayForm({ index, cue, timeline }: { index: number; cue: Time
         idPrefix={id}
       />
       <CuePositionSection kind="overlays" index={index} cue={cue} idPrefix={id} />
+      <EmphasisPanel kind="overlays" index={index} timeline={timeline} />
       <TextStylePanel timeline={timeline} idPrefix={id} />
     </>
   );

@@ -636,6 +636,9 @@ function validateOverlays(v: unknown, is: Issues): void {
     is.optStr(c, "kicker", p);
     is.optEnum(c, "tier", p, ["main", "sub"]);
     is.optEnum(c, "accent", p, ["hot", "cool"]);
+    if (c.emphasis !== undefined && !(Array.isArray(c.emphasis) && c.emphasis.every((w) => typeof w === "string"))) {
+      is.add(`${p}.emphasis`, "emphasis phải là mảng chuỗi (các từ được nhấn)");
+    }
     if (!Array.isArray(c.parts) || c.parts.length < 1) {
       is.add(`${p}.parts`, "phải là mảng có ít nhất 1 phần chữ");
       return;

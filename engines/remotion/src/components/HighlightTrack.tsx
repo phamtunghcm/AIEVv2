@@ -9,6 +9,7 @@ import {
 import type { HighlightCue, SubtitleStyle } from "../manifest";
 import { useMediaSrc } from "../media";
 import { cueBoxAttrs, cueOffsetCss, cueScaleOf } from "./cueTransform";
+import { splitEmphasis } from "../emphasis";
 import { fadeInOut } from "./fade";
 import { backdropOverride, sharedLook } from "./sharedStyle";
 import { useVietnameseFont, VIETNAMESE_FONT_FAMILY, vietnameseFontFaceCss } from "./vietnameseFont";
@@ -82,6 +83,8 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean; style?:
           extrapolateRight: "clamp",
         })
       : 0;
+  // Chữ nhấn nảy lên ngay sau khi thẻ hiện (tắt được bằng subtitleStyle.emphasisPop = false)
+  const emPop = style?.emphasisPop === false ? 1 : interpolate(frame, [4, 9, 15], [1, 1.2, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   // Thanh accent quét ra theo chiều ngang — nhịp "gạch chân" cho key chính.
   const barScale = interpolate(frame, [2, 12], [0, 1], {
     extrapolateLeft: "clamp",
@@ -171,7 +174,26 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean; style?:
                 fontWeight: part.hi && look.emScale ? 900 : undefined,
               }}
             >
-              {part.t}
+              {splitEmphasis(part.t, cue.emphasis).map((seg, k) =>
+                seg.em ? (
+                  <span
+                    key={k}
+                    style={{
+                      display: "inline-block",
+                      marginInline: `${(((look.emScale ?? 1.12) - 1) * 0.5).toFixed(3)}em`,
+                      fontWeight: 900,
+                      color: look.emColor ?? accent.text,
+                      filter: `drop-shadow(0 0 24px ${accent.glow})`,
+                      transform: `scale(${((look.emScale ?? 1.12) * emPop).toFixed(3)})`,
+                      transformOrigin: "50% 70%",
+                    }}
+                  >
+                    {seg.t}
+                  </span>
+                ) : (
+                  <React.Fragment key={k}>{seg.t}</React.Fragment>
+                ),
+              )}
             </span>
           ))}
         </div>

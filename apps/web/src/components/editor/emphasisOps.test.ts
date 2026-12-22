@@ -21,11 +21,12 @@ test("auto keeps manual picks unless overwrite, covers karaoke and hook", () => 
   assert.ok((a.subtitles[0].emphasis as string[] | undefined)?.includes("50%"));
   assert.deepEqual(a.subtitles[1].emphasis, ["Đau"]);
   assert.equal(a.captions[0].words[1].hi, true);
-  assert.equal(a.overlays[0].parts[1].hi, true);
+  assert.ok((a.overlays[0].emphasis as string[] | undefined)?.includes("50%"));
   const o = autoEmphasisAll(tl(), true);
   assert.deepEqual(o.subtitles[1].emphasis, ["Đau"]);
   assert.ok((o.subtitles[0].emphasis as string[] | undefined)?.includes("50%"));
   const c = clearEmphasisAll(a);
   assert.equal(c.subtitles[0].emphasis, undefined);
   assert.equal(c.captions[0].words[1].hi, undefined);
+  assert.equal(c.overlays[0].emphasis, undefined);
 });

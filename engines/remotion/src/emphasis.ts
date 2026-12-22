@@ -28,6 +28,15 @@ export function splitEmphasis(text: string, emphasis: readonly string[] | undefi
     if (last && last.em === em) last.t += part;
     else out.push({ t: part, em });
   }
+  // Hai từ nhấn liền nhau ("toàn thân") gộp thành MỘT cụm kể cả khoảng trắng giữa chúng: khoảng trắng
+  // lẻ nằm giữa hai khối inline-block hay bị nuốt ("toànthân").
+  for (let i = 1; i < out.length - 1; i++) {
+    if (!out[i].em && /^\s+$/.test(out[i].t) && out[i - 1].em && out[i + 1].em) {
+      out[i - 1].t += out[i].t + out[i + 1].t;
+      out.splice(i, 2);
+      i--;
+    }
+  }
   return out;
 }
 

@@ -18,3 +18,9 @@ test("autoPickEmphasis prefers numbers and long content words, skips stopwords",
   assert.deepEqual(autoPickEmphasis("và của là", 2), []);
   assert.equal(autoPickEmphasis("Đau cổ vai", 2).length, 1);
 });
+
+test("adjacent emphasised words merge into one phrase segment", () => {
+  const segs = splitEmphasis("Liệu trình toàn thân", ["toàn", "thân"]);
+  assert.deepEqual(segs.filter((x) => x.em).map((x) => x.t), ["toàn thân"]);
+  assert.equal(segs.map((x) => x.t).join(""), "Liệu trình toàn thân");
+});
