@@ -95,6 +95,8 @@ export const TRANSITION_TYPES = [
   "zoom-out",
   "blur",
   "none",
+  /** Hệ thống tự chọn một kiểu cho từng chỗ nối (ổn định theo id scene, preview và render giống nhau) */
+  "random",
 ] as const;
 
 /** Kiểu chuyển cảnh sang scene KẾ TIẾP - chạy trong khoảng transitionOverlap */

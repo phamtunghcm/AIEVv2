@@ -12,7 +12,7 @@ import { MusicTrack } from "./components/MusicTrack";
 import { SceneClip } from "./components/SceneClip";
 import { SfxTrack } from "./components/SfxTrack";
 import { SubtitleTrack } from "./components/SubtitleTrack";
-import { Transition, type TransitionSide } from "./components/Transition";
+import { Transition, resolveTransitionType, type TransitionSide } from "./components/Transition";
 import { useMediaErrorProps, useMediaSrc } from "./media";
 
 /**
@@ -47,11 +47,11 @@ export const Assemble: React.FC<Manifest> = (manifest) => {
     const enterFrames = index > 0 ? overlaps[index - 1] : 0;
     const exitFrames = index < scenes.length - 1 ? overlaps[index] : 0;
     const enter: TransitionSide | null = prev
-      ? { type: prev.transition?.type ?? "fade", frames: enterFrames }
+      ? { type: resolveTransitionType(prev.transition?.type ?? "fade", prev.id), frames: enterFrames }
       : null;
     const exit: TransitionSide | null =
       index < scenes.length - 1
-        ? { type: scene.transition?.type ?? "fade", frames: exitFrames }
+        ? { type: resolveTransitionType(scene.transition?.type ?? "fade", scene.id), frames: exitFrames }
         : null;
 
     const sequence = (

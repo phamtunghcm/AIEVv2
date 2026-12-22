@@ -602,23 +602,50 @@ function SceneForm({
             });
           }}
         />
-        <NumberField
-          id={`${sid}-overlap`}
-          label={t("editor.scene.transition")}
-          unit="s"
-          value={(scene.transitionOverlap ?? 0) / fps}
-          min={0}
-          max={
-            isLast || duration === null || nextDuration === null
-              ? Number.POSITIVE_INFINITY
-              : Math.min(duration, nextDuration) / fps
-          }
-          disabled={isLast}
-          hint={isLast ? t("editor.scene.transition-last") : t("editor.scene.transition-hint")}
-          onCommit={(sec) =>
-            edit((tl) => setTransitionOverlap(tl, index, Math.round(sec * fps)), key("overlap"))
-          }
-        />
+        <Field
+          label={t("editor.inspector2.tr-speed")}
+          hint={isLast ? t("editor.scene.transition-last") : t("editor.inspector2.tr-speed-hint")}
+        >
+          <div className="flex flex-wrap gap-1" role="group" aria-label={t("editor.inspector2.tr-speed")}>
+            {(() => {
+              const cur = scene.transitionOverlap ?? 0;
+              const presets = [
+                { sec: 0, label: t("editor.inspector2.tr-speed-0") },
+                { sec: 0.3, label: t("editor.inspector2.tr-speed-fast") },
+                { sec: 0.5, label: t("editor.inspector2.tr-speed-mid") },
+                { sec: 0.8, label: t("editor.inspector2.tr-speed-slow") },
+                { sec: 1.2, label: t("editor.inspector2.tr-speed-xslow") },
+              ];
+              const maxFrames =
+                duration === null || nextDuration === null ? Number.POSITIVE_INFINITY : Math.min(duration, nextDuration) - 1;
+              const isPreset = presets.some((p) => Math.round(p.sec * fps) === cur);
+              return (
+                <>
+                  {presets.map((p) => {
+                    const frames = Math.round(p.sec * fps);
+                    return (
+                      <FilterChip
+                        key={p.sec}
+                        active={cur === frames}
+                        onClick={() => {
+                          if (isLast) return;
+                          edit((tl) => setTransitionOverlap(tl, index, Math.min(frames, Math.max(0, maxFrames))), key("overlap"));
+                        }}
+                      >
+                        {p.label}
+                      </FilterChip>
+                    );
+                  })}
+                  {!isPreset && (
+                    <FilterChip active onClick={() => undefined}>
+                      {tf("editor.inspector2.tr-speed-custom", { sec: (cur / fps).toFixed(2) })}
+                    </FilterChip>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </Field>
       </Panel>
 
       <PunchInFields scene={scene} index={index} idPrefix={sid} />
@@ -837,7 +864,7 @@ function TransitionTypeField({
         disabled={disabled}
         onChange={(e) => onPick(e.target.value as TransitionKind)}
       >
-        {TRANSITION_TYPES.map((type) => (
+        {(["random", ...TRANSITION_TYPES.filter((x) => x !== "random")] as TransitionKind[]).map((type) => (
           <option key={type} value={type}>
             {label(type)}
           </option>

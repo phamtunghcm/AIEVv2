@@ -26,6 +26,22 @@ export interface TransitionSide {
   frames: number;
 }
 
+/** Các kiểu "ngẫu nhiên" được chọn - không gồm none/random */
+export const RANDOM_TRANSITION_POOL: readonly TransitionType[] = [
+  "fade", "slide-left", "slide-right", "slide-up", "slide-down", "wipe-left", "wipe-right", "zoom-in", "zoom-out", "blur",
+];
+
+/**
+ * "random" -> một kiểu cụ thể, chọn theo mã scene ĐANG RA (băm ổn định) nên mỗi chỗ nối giữ nguyên kiểu giữa các lần
+ * xem trước/render, và hai phía (enter của scene sau, exit của scene trước) luôn khớp nhau. Kiểu khác giữ nguyên.
+ */
+export function resolveTransitionType(type: TransitionType, key: string): TransitionType {
+  if (type !== "random") return type;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return RANDOM_TRANSITION_POOL[(h >>> 0) % RANDOM_TRANSITION_POOL.length];
+}
+
 const clampOpts = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const easeInOut = Easing.inOut(Easing.cubic);
 

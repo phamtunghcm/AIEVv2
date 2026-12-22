@@ -159,6 +159,7 @@ export const TRANSITION_TYPES = [
   "zoom-out",
   "blur",
   "none",
+  "random",
 ] as const;
 export type TransitionKind = (typeof TRANSITION_TYPES)[number];
 
@@ -188,6 +189,8 @@ export function useTransitionLabel(): (type: TransitionKind) => string {
         return t("editor.inspector2.tr.blur");
       case "none":
         return t("editor.inspector2.tr.none");
+      case "random":
+        return t("editor.inspector2.tr.random");
     }
   };
 }
