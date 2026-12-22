@@ -9,7 +9,7 @@ import { spawn, type ChildProcess } from "node:child_process";
  */
 // eslint-disable-next-line no-control-regex
 const ANSI_RE = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
-function stripAnsi(s: string): string {
+export function stripAnsi(s: string): string {
   return s.replace(ANSI_RE, "");
 }
 
@@ -34,7 +34,7 @@ import { runTranslateVideo } from "./jobs/translateVideo.js";
  * (chỉnh trong tab "Tăng tốc"; đọc mỗi tick nên đổi là hiệu lực ngay).
  * Ràng buộc an toàn: hai job của CÙNG một project không bao giờ chạy đồng thời.
  */
-function maxConcurrent(): number {
+export function maxConcurrent(): number {
   const env = Number(process.env.QUEUE_CONCURRENCY);
   if (Number.isFinite(env) && env >= 1) return Math.min(4, env); // env thắng nếu đặt
   return queueConcurrency();
@@ -78,7 +78,7 @@ interface Current {
  * asset của chính video project đó, chạy song song với một job render đang đọc
  * asset ấy là hỏng cả hai.
  */
-function busyKeyOf(j: db.JobRow): string {
+export function busyKeyOf(j: db.JobRow): string {
   const ns =
     j.type === "image-gen"
       ? "img:"

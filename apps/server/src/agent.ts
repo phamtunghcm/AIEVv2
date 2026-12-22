@@ -173,7 +173,7 @@ function maxResumeAttemptsFor(session: Pick<db.ChatSessionRow, "goal">): number 
  * 'draft' (brief.finishMode = "draft" - dừng ở bản draft đã QC, docs/EDITOR-V2-PLAN.md
  * mục 3). Hai loại cùng chạy pipeline dài, chỉ khác điểm dừng.
  */
-function isBuildGoal(goal: string | null | undefined): boolean {
+export function isBuildGoal(goal: string | null | undefined): boolean {
   return goal === "final" || goal === "draft";
 }
 
@@ -335,7 +335,7 @@ function finalGateResumeMessage(sessionId: string): string | null {
 }
 
 /** So hai mốc ISO (SQLite lưu nowIso()) - a hỏng coi như KHÔNG mới hơn, b hỏng coi như không chặn */
-function isoAtOrAfter(a: string | null | undefined, b: string | null | undefined): boolean {
+export function isoAtOrAfter(a: string | null | undefined, b: string | null | undefined): boolean {
   const ta = a ? Date.parse(a) : NaN;
   const tb = b ? Date.parse(b) : NaN;
   if (!Number.isFinite(ta)) return false;
