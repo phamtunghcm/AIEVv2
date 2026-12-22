@@ -202,7 +202,8 @@ export function validateUrl(raw: string): URL {
   if (net.isIP(host) && isBlockedIp(host)) {
     throw new SafeFetchError("BLOCKED_IP", `Địa chỉ nội bộ bị chặn: ${host}`);
   }
-  if (INTERNAL_HOST_RE.test(u.hostname)) {
+  // "localhost." (FQDN có dấu chấm cuối) là cùng một máy - bỏ dấu chấm trước khi so
+  if (INTERNAL_HOST_RE.test(u.hostname.replace(/\.+$/, ""))) {
     throw new SafeFetchError("BLOCKED_IP", `Tên miền nội bộ bị chặn: ${u.hostname}`);
   }
   return u;
