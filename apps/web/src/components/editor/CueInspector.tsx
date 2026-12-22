@@ -17,7 +17,7 @@ import { FilterChip } from "@/components/Toolbar";
 import { SUBTITLE_FONTS, type Timeline, type TimelineCaptionCue, type TimelineHighlightCue, type TimelineSubtitleCue } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
-import { ColorField, NumberField, TextField } from "./fields";
+import { ColorField, NumberField, SliderField, TextField } from "./fields";
 import { insertCaptionWord, insertHighlightPart, patchCaptionWord, patchHighlightPart, patchOverlay, patchSubtitle, removeCaptionWord, removeHighlightPart, setCaptionText, setSubtitleStyle } from "./ops";
 import type { InspectorActions } from "./Inspector";
 import { typing, CueTimingFields, CuePositionSection } from "./inspectorShared";
@@ -186,7 +186,9 @@ export function CaptionForm({ index, cue }: { index: number; cue: TimelineCaptio
 
 // ================================================================ màu phụ đề
 
-const BACKDROP_ALPHA = 0.6;
+/** Alpha khi người dùng chọn màu nền lần đầu: đủ đậm để THẤY màu (mặc định engine 0.52 trông như chưa đổi). */
+const BACKDROP_ALPHA = 0.85;
+const ENGINE_BACKDROP_ALPHA = 0.52;
 
 function hexToRgba(hex: string, alpha: number): string {
   const m = /^#([0-9a-fA-F]{6})$/.exec(hex);
@@ -195,11 +197,28 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+const toHex2 = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+
+/** Đọc màu nền đã lưu (#rrggbb hoặc rgb/rgba) → hex để ô chọn màu hiển thị đúng + alpha. null = không hiểu. */
+function parseBackdrop(v: string | null): { hex: string; alpha: number } | null {
+  if (!v) return null;
+  const hex = /^#([0-9a-fA-F]{6})$/.exec(v.trim());
+  if (hex) return { hex: `#${hex[1].toUpperCase()}`, alpha: 1 };
+  const m = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+))?\s*\)$/i.exec(v.trim());
+  if (!m) return null;
+  const alpha = m[4] === undefined ? 1 : Math.max(0, Math.min(1, Number(m[4])));
+  return { hex: `#${toHex2(+m[1])}${toHex2(+m[2])}${toHex2(+m[3])}`.toUpperCase(), alpha };
+}
+
 function SubtitleColorFields({ id, style }: { id: string; style: Record<string, unknown> }) {
   const { t } = useT();
   const { edit } = useEditor();
   const textColor = typeof style.color === "string" ? style.color : null;
-  const backdropColor = typeof style.backdropColor === "string" ? style.backdropColor : null;
+  const backdropRaw = typeof style.backdropColor === "string" ? style.backdropColor : null;
+  const backdrop = parseBackdrop(backdropRaw);
+  const boxless = style.backdrop === "none" || style.backdrop === "sticker-hana";
+  const setBackdrop = (hex: string, alpha: number, key: string) =>
+    edit((tl) => setSubtitleStyle(tl, { backdropColor: hexToRgba(hex, alpha) }), typing(`subtitleStyle:${key}`));
   return (
     <>
       <ColorField
@@ -213,14 +232,25 @@ function SubtitleColorFields({ id, style }: { id: string; style: Record<string, 
       <ColorField
         id={`${id}-backdrop-color`}
         label={t("editor.subtitle.backdrop-color")}
-        value={backdropColor}
+        value={backdrop ? backdrop.hex : backdropRaw}
         fallback="#0A1020"
         palette="backdrop"
-        hint={t("editor.subtitle.backdrop-color-hint")}
-        onChange={(hex) =>
-          edit((tl) => setSubtitleStyle(tl, { backdropColor: hexToRgba(hex, BACKDROP_ALPHA) }), typing("subtitleStyle:backdropColor"))
-        }
+        disabled={boxless}
+        hint={boxless ? t("editor.subtitle.backdrop-color-off") : t("editor.subtitle.backdrop-color-hint")}
+        onChange={(hex) => setBackdrop(hex, backdrop?.alpha ?? BACKDROP_ALPHA, "backdropColor")}
         onClear={() => edit((tl) => setSubtitleStyle(tl, { backdropColor: undefined }))}
+      />
+      <SliderField
+        id={`${id}-backdrop-alpha`}
+        label={t("editor.subtitle.backdrop-alpha")}
+        value={backdrop ? backdrop.alpha : ENGINE_BACKDROP_ALPHA}
+        min={0}
+        max={1}
+        step={0.05}
+        scale={100}
+        unit="%"
+        disabled={boxless}
+        onChange={(alpha) => setBackdrop(backdrop?.hex ?? "#0A1020", alpha, "backdropAlpha")}
       />
     </>
   );
@@ -278,7 +308,7 @@ export function SubtitleForm({
                 setSubtitleStyle(tl, {
                   fontFamily: "serif",
                   color: "#F5E6C8",
-                  background: "rgba(18, 14, 10, 0.55)",
+                  backdropColor: "rgba(18, 14, 10, 0.55)",
                 }),
               )
             }
@@ -292,7 +322,7 @@ export function SubtitleForm({
                 setSubtitleStyle(tl, {
                   fontFamily: "vietnamese",
                   color: "#FFE14D",
-                  background: "rgba(0, 0, 0, 0.72)",
+                  backdropColor: "rgba(0, 0, 0, 0.72)",
                 }),
               )
             }
@@ -306,7 +336,7 @@ export function SubtitleForm({
                 setSubtitleStyle(tl, {
                   fontFamily: "sans",
                   color: "#FFFFFF",
-                  background: "rgba(0, 0, 0, 0.45)",
+                  backdropColor: "rgba(0, 0, 0, 0.45)",
                 }),
               )
             }
