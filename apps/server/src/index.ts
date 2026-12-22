@@ -274,7 +274,7 @@ app.post("/api/session", (req: Request, res: Response) => {
   const https = String(req.headers["x-forwarded-proto"] ?? "").includes("https");
   res.setHeader(
     "Set-Cookie",
-    `aiev_token=${encodeURIComponent(apiToken())}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict${https ? "; Secure" : ""}`,
+    `aiev_token=${encodeURIComponent(apiToken())}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${https ? "; Secure" : ""}`,
   );
   res.status(204).end();
 });

@@ -284,11 +284,27 @@ export const musicSchema = z.looseObject({
   fadeInSec: z.number().min(0).max(10).optional(),
   /** Fade ra cuối video (giây) - bỏ trống = 1s như trước, 0 = không fade */
   fadeOutSec: z.number().min(0).max(10).optional(),
+  /** Tốc độ phát nhạc nền (0.5..2.0, mặc định 1) */
+  playbackRate: z.number().min(0.25).max(2.5).optional(),
+  /** Bắt đầu phát từ giây thứ mấy trong file nhạc (cắt intro) */
+  startFrom: z.number().min(0).optional(),
+  /** Lặp lại khi video dài hơn nhạc (mặc định true) */
+  loop: z.boolean().optional(),
+  /** Tắt tiếng nhạc nền tạm thời */
+  muted: z.boolean().optional(),
+  /** Thời gian chuyển mượt khi hạ/nâng nhạc quanh lời nói (giây, mặc định 0.4s) */
+  duckRampSec: z.number().min(0.05).max(2).optional(),
 });
 
 export const audioSchema = z.looseObject({
   /** Voice-over chạy suốt từ frame 0 (đường dẫn staging) */
   voice: z.string().nullable().optional(),
+  /** Âm lượng giọng đọc (0..2, mặc định 1) */
+  voiceVolume: z.number().min(0).max(2).optional(),
+  /** Tốc độ giọng đọc (0.5..2, mặc định 1) */
+  voiceSpeed: z.number().min(0.5).max(2).optional(),
+  /** Tắt tiếng giọng đọc tạm thời */
+  voiceMuted: z.boolean().optional(),
   sfx: z.array(sfxSchema).default([]),
   /** Nhạc nền auto-ducking — null = không dùng nhạc */
   music: musicSchema.nullable().default(null),
@@ -345,6 +361,7 @@ export const layerKeyframeSchema = z.looseObject({
 export const layerSchema = z.looseObject({
   id: z.string().min(1),
   kind: z.enum(["image", "video", "text", "shape"]),
+  blendMode: z.enum(["normal", "screen", "multiply", "overlay"]).optional(),
   from: z.number().int().min(0),
   durationInFrames: z.number().int().positive(),
   /** image/video: đường dẫn trong project (meta) / staging (resolved) */

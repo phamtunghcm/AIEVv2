@@ -568,9 +568,24 @@ export async function runQc(input: {
       const mw = Number(meta.width) || 0;
       const mh = Number(meta.height) || 0;
       const mfps = Number(meta.fps) || 0;
+      const isDraftFile = /-draft\.mp4$/i.test(path.basename(fileAbs));
+      const sameAspect =
+        w !== null &&
+        h !== null &&
+        w > 0 &&
+        h > 0 &&
+        mw > 0 &&
+        mh > 0 &&
+        w <= mw &&
+        h <= mh &&
+        Math.abs(w / h - mw / mh) < 0.02;
       if (mw > 0 && mh > 0 && (w !== mw || h !== mh)) {
-        status = "fail";
-        parts.push(`LỆCH kích thước so với meta.json (${mw}x${mh})`);
+        if (isDraftFile && sameAspect) {
+          parts.push(`draft thu nhỏ từ ${mw}x${mh}`);
+        } else {
+          status = "fail";
+          parts.push(`LỆCH kích thước so với meta.json (${mw}x${mh})`);
+        }
       }
       if (mfps > 0 && fps !== null && Math.abs(fps - mfps) > FPS_WARN_DELTA) {
         status = worst(status, "warn");

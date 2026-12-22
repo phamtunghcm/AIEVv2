@@ -31,10 +31,13 @@ export const MusicTrack: React.FC<{ music: Music }> = ({ music }) => {
   const mediaSrc = useMediaSrc();
   const errorProps = useMediaErrorProps();
 
+  if (music.muted) return null;
+
   // music.fadeInSec/fadeOutSec (EDITOR-V2 mục 1.4) ghi đè hằng số khi có
   const fadeInSec = music.fadeInSec ?? FADE_IN_SEC;
   const fadeOutSec = music.fadeOutSec ?? FADE_OUT_SEC;
-  const rampFrames = Math.max(1, DUCK_RAMP_SEC * fps);
+  const rampSec = music.duckRampSec ?? DUCK_RAMP_SEC;
+  const rampFrames = Math.max(1, rampSec * fps);
   const half = rampFrames / 2;
 
   const volumeAt = (f: number): number => {
@@ -78,6 +81,13 @@ export const MusicTrack: React.FC<{ music: Music }> = ({ music }) => {
   };
 
   return (
-    <Audio src={mediaSrc(music.file)} loop volume={() => volumeAt(frame)} {...errorProps(music.file)} />
+    <Audio
+      src={mediaSrc(music.file)}
+      loop={music.loop !== false}
+      playbackRate={music.playbackRate ?? 1}
+      startFrom={music.startFrom ? Math.round(music.startFrom * fps) : 0}
+      volume={() => volumeAt(frame)}
+      {...errorProps(music.file)}
+    />
   );
 };

@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import { Router } from "express";
 import { nanoid } from "nanoid";
 import { isAgentBusy, runAgent } from "../agent.js";
@@ -16,7 +18,9 @@ import {
   normAdjust,
   renderGradeFrame,
 } from "../color.js";
-import { paths, repoRoot } from "../config.js";
+import { childEnv, paths, repoRoot } from "../config.js";
+
+const execFileAsync = promisify(execFile);
 import * as db from "../db.js";
 import {
   applyBriefPatch,
@@ -378,6 +382,97 @@ router.delete("/:id/assets/:file", (req, res) => {
   fs.rmSync(path.join(repoRoot, found.relPath), { force: true });
   removeAssetEntry(id, file); // dọn description/colorGrade/colorAdjust đi kèm
   res.status(204).end();
+});
+
+// POST /api/projects/:id/split-media - tách âm thanh ra file riêng + dò điểm chuyển cảnh bằng ffmpeg
+router.post("/:id/split-media", async (req, res) => {
+  const id = req.params.id;
+  readMeta(id);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const srcVideo = typeof body.srcVideo === "string" ? body.srcVideo.trim() : "";
+  if (!srcVideo) {
+    throw new HttpError(400, "MISSING_SRC", "Thiếu đường dẫn srcVideo");
+  }
+  const projectDir = projectDirOf(id);
+  const absVideo = path.resolve(projectDir, srcVideo);
+  if (!absVideo.startsWith(path.resolve(projectDir) + path.sep) || !fs.existsSync(absVideo)) {
+    throw new HttpError(404, "ASSET_NOT_FOUND", `Không tìm thấy video "${srcVideo}" trong project "${id}"`);
+  }
+
+  const detectScenes = body.detectScenes !== false;
+  const extractAudio = body.extractAudio !== false;
+  const threshold =
+    typeof body.sceneThreshold === "number" && body.sceneThreshold > 0.05 && body.sceneThreshold < 0.95
+      ? body.sceneThreshold
+      : 0.3;
+  const env = childEnv();
+
+  // 1. Đo thời lượng & kiểm tra có stream audio không
+  let durationSec = 0;
+  try {
+    const { stdout } = await execFileAsync(
+      "ffprobe",
+      ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", absVideo],
+      { env, timeout: 15_000 },
+    );
+    const d = Number(stdout.trim());
+    if (Number.isFinite(d) && d > 0) durationSec = d;
+  } catch {
+    durationSec = 0;
+  }
+
+  let audioRelPath: string | null = null;
+  if (extractAudio) {
+    let hasAudio = false;
+    try {
+      const { stdout } = await execFileAsync(
+        "ffprobe",
+        ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1", absVideo],
+        { env, timeout: 15_000 },
+      );
+      hasAudio = stdout.trim().includes("audio");
+    } catch {
+      hasAudio = false;
+    }
+    if (hasAudio) {
+      const base = path.basename(absVideo, path.extname(absVideo));
+      const audioName = `${base}-audio.m4a`;
+      const absAudio = path.join(projectAssetsDirOf(id), audioName);
+      ensureDir(path.dirname(absAudio));
+      await execFileAsync(
+        "ffmpeg",
+        ["-y", "-i", absVideo, "-vn", "-c:a", "aac", "-b:a", "192k", "-f", "mp4", absAudio],
+        { env, timeout: 120_000 },
+      );
+      audioRelPath = `assets/${audioName}`;
+    }
+  }
+
+  const cuts: number[] = [];
+  if (detectScenes) {
+    try {
+      const { stderr } = await execFileAsync(
+        "ffmpeg",
+        ["-i", absVideo, "-filter:v", `select='gt(scene,${threshold})',showinfo`, "-f", "null", "-"],
+        { env, timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
+      );
+      const re = /pts_time:(\d+(?:\.\d+)?)/g;
+      let m: RegExpExecArray | null;
+      let lastCut = 0;
+      while ((m = re.exec(stderr)) !== null) {
+        const t = Number(m[1]);
+        if (!Number.isFinite(t) || t < 1.0) continue;
+        if (durationSec > 0 && t > durationSec - 1.0) continue;
+        if (t - lastCut < 1.2) continue;
+        cuts.push(Number(t.toFixed(2)));
+        lastCut = t;
+      }
+    } catch {
+      // Nếu detect cảnh lỗi vẫn trả audio đã tách
+    }
+  }
+
+  res.json({ audioRelPath, cuts, durationSec });
 });
 
 // POST /api/projects/:id/assets/:file/grade-preview - sinh ảnh preview các preset màu

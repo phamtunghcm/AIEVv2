@@ -27,6 +27,7 @@
  * cho callback ref trả về hàm dọn dẹp).
  */
 
+import { AlertTriangle, X } from "lucide-react";
 import { Player, type ErrorFallback, type PlayerRef } from "@remotion/player";
 import {
   useCallback,
@@ -385,9 +386,11 @@ export function PreviewPlayer({
     [versionsKey],
   );
 
-  // File trình duyệt không phát được (codec, file hỏng…) - hiện thành banner
-  // trên trình phát thay vì lỗi không bắt được làm đen cả trình phát
+  // File trình duyệt không phát được (codec, file hỏng…) - hiện thành pill gọn
+  // góc dưới trái (có nút đóng ×), không chèn banner to đè lên màn hình phát
   const [mediaErrors, setMediaErrors] = useState<string[]>([]);
+  const [dismissedKey, setDismissedKey] = useState<string>("");
+  const [detailOpen, setDetailOpen] = useState(false);
   const onMediaError = useCallback<MediaErrorHandler>((src, err) => {
     console.warn("[preview] không nạp được media:", src, err);
     setMediaErrors((prev) => (prev.includes(src) ? prev : [...prev, src]));
@@ -483,17 +486,48 @@ export function PreviewPlayer({
   );
 
   const broken = [...build.missing, ...mediaErrors.filter((f) => !build.missing.includes(f))];
-  // Nổi trên khung phát (không đẩy bố cục); tên file đầy đủ ở phần chi tiết
-  const mediaBanner =
-    broken.length > 0 ? (
-      <div className="absolute left-2 right-2 top-2 z-10">
-        <Banner
-          tone="danger"
-          message={tf("editor.player.media-missing", { n: broken.length })}
-          detail={broken.join("\n")}
-        />
+  const brokenKey = broken.join("|");
+  const showWarning = broken.length > 0 && dismissedKey !== brokenKey;
+  // Pill gọn ở góc dưới trái, có nút xem chi tiết + nút đóng × để không che khung hình phát
+  const mediaBanner = showWarning ? (
+    <div className="pointer-events-auto absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-16px)] flex-col items-start gap-1">
+      {detailOpen && (
+        <div className="max-h-36 w-72 overflow-auto rounded-[var(--radius)] border border-[var(--danger)]/40 bg-[var(--surface)]/95 p-2 text-xs text-[var(--text)] shadow-lg backdrop-blur">
+          <p className="mb-1 font-medium text-[var(--danger)]">
+            {tf("editor.player.media-missing", { n: broken.length })}
+          </p>
+          <ul className="space-y-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+            {broken.map((f) => (
+              <li key={f} className="break-all">
+                • {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="flex items-center gap-1.5 rounded-full border border-[var(--danger)]/40 bg-[var(--surface)]/90 px-2.5 py-1 text-xs text-[var(--danger)] shadow-sm backdrop-blur">
+        <AlertTriangle size={12} strokeWidth={2} className="shrink-0" />
+        <button
+          type="button"
+          onClick={() => setDetailOpen((v) => !v)}
+          className="truncate font-medium hover:underline"
+        >
+          {broken.length} media thiếu / chưa render
+        </button>
+        <button
+          type="button"
+          aria-label="Đóng thông báo"
+          onClick={() => {
+            setDismissedKey(brokenKey);
+            setDetailOpen(false);
+          }}
+          className="ml-0.5 rounded-full p-0.5 hover:bg-[var(--danger)]/15"
+        >
+          <X size={12} strokeWidth={2} />
+        </button>
       </div>
-    ) : null;
+    </div>
+  ) : null;
 
   if (fit === "width") {
     return (

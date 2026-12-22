@@ -281,6 +281,7 @@ export function TimelinePanel({
   const { t, tf } = useT();
   const editor = useEditor();
   const { fps, readOnly, selection, playback, locks, toggleLock } = editor;
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const jobLabel = useJobLabel();
   const runningAi = aiJobs.filter((j) => j.status === "running").length;
   // Timeline MỚI NHẤT đã render - khung kéo (requestAnimationFrame) đọc qua ref
@@ -1365,6 +1366,37 @@ export function TimelinePanel({
                 <span className="tl-label-swatch" aria-hidden="true" />
                 <track.icon size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{track.label}</span>
+                {track.key === "scene" && (
+                  <>
+                    <IconButton
+                      label="Thêm video / ảnh vào timeline"
+                      size="sm"
+                      disabled={readOnly || locks.has("scene")}
+                      onClick={() => videoInputRef.current?.click()}
+                      data-add-scene="true"
+                    >
+                      <Plus size={13} strokeWidth={2} />
+                    </IconButton>
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      multiple
+                      accept="video/*,image/*,.mkv,.m4v,.avif"
+                      hidden
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []);
+                        e.target.value = "";
+                        if (files.length > 0) {
+                          onFilesDrop(files, {
+                            track: "scene",
+                            frame: playback.getFrame(),
+                            sceneIndex: timeline.scenes.length,
+                          });
+                        }
+                      }}
+                    />
+                  </>
+                )}
                 {(track.key === "overlay" || track.key === "caption" || track.key === "subtitle") && (
                   <IconButton
                     label={addCueLabel[track.key]}

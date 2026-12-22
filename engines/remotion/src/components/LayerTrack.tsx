@@ -53,6 +53,9 @@ const LayerItem: React.FC<{ layer: Layer }> = ({ layer }) => {
     transform: `translate(-50%, -50%) rotate(${box.rotate}deg) scale(${sx}, ${sy})`,
     transformOrigin: "50% 50%",
     opacity: box.opacity,
+    ...(layer.blendMode && layer.blendMode !== "normal"
+      ? { mixBlendMode: layer.blendMode as React.CSSProperties["mixBlendMode"] }
+      : {}),
   };
 
   let content: React.ReactNode = null;

@@ -109,7 +109,14 @@ export const Assemble: React.FC<Manifest> = (manifest) => {
       {captions.length > 0 ? <CaptionTrack captions={captions} /> : null}
 
       {/* Voice: xương sống sync — một track chạy suốt từ frame 0 */}
-      {audio.voice ? <Audio src={mediaSrc(audio.voice)} {...errorProps(audio.voice)} /> : null}
+      {audio.voice && !audio.voiceMuted ? (
+        <Audio
+          src={mediaSrc(audio.voice)}
+          volume={audio.voiceVolume ?? 1}
+          playbackRate={audio.voiceSpeed ?? 1}
+          {...errorProps(audio.voice)}
+        />
+      ) : null}
 
       {/* Sound effects theo atFrame */}
       <SfxTrack sfx={audio.sfx} />

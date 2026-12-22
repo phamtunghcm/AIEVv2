@@ -302,7 +302,34 @@ export async function runAssemble(ctx: JobCtx): Promise<void> {
 
   ctx.progress(0, "Remotion render Assemble");
   // Concurrency + --gl angle (GPU) lấy từ tab Cấu hình - Remotion mặc định render bằng CPU thuần
-  // Draft: CRF cao + x264 veryfast - encode CPU nhẹ đi nhiều, chất lượng draft không quan trọng
+  // Draft: CRF cao + x264 veryfast - encode CPU nhẹ đi nhiều, chất lượng draft không quan trọng.
+  // Với project độ phân giải > 1080p (vd 4K 2160x3840):
+  // - Bản draft tự động hạ scale xuống ~1080p (--scale) để tránh crash Chromium & giảm 4x thời gian render.
+  // - Giới hạn concurrency tối đa (4 cho draft, 2 cho final > 1080p) + tăng --timeout lên 90000ms
+  //   để tránh lỗi "Timed out after 30000ms while setting up the headless browser" / crash tab.
+  const maxDim = Math.max(Number(props.width) || 0, Number(props.height) || 0);
+  const isHighRes = maxDim > 1920;
+  const draftScale =
+    draft && isHighRes ? Number((maxDim > 2560 ? 0.5 : 1920 / maxDim).toFixed(4)) : 1;
+
+  const speedArgs = remotionSpeedArgs();
+  if (isHighRes) {
+    const cap = draft ? 4 : 2;
+    const idx = speedArgs.indexOf("--concurrency");
+    if (idx !== -1 && idx + 1 < speedArgs.length) {
+      const cur = Number(speedArgs[idx + 1]);
+      if (Number.isFinite(cur) && cur > cap) {
+        speedArgs[idx + 1] = String(cap);
+      }
+    } else {
+      speedArgs.push("--concurrency", String(cap));
+    }
+  }
+
+  if (draft && draftScale < 1) {
+    ctx.log(`[draft] Project ${props.width}x${props.height} - tự động hạ --scale ${draftScale} cho bản nháp`);
+  }
+
   const args = [
     remotionCli(),
     "render",
@@ -313,7 +340,10 @@ export async function runAssemble(ctx: JobCtx): Promise<void> {
     "yuv420p",
     "--audio-codec",
     "aac",
-    ...remotionSpeedArgs(),
+    "--timeout",
+    "90000",
+    ...speedArgs,
+    ...(draft && draftScale < 1 ? ["--scale", String(draftScale)] : []),
     ...(draft ? ["--crf", "28", "--x264-preset", "veryfast"] : []),
   ];
   await ctx.exec(process.execPath, args, paths.remotionDir, (line) => {
