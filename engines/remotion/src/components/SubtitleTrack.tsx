@@ -179,6 +179,8 @@ const Cue: React.FC<{
           key={i}
           style={{
             display: "inline-block",
+            // transform không đổi bố cục: chừa lề để chữ phóng to không dính chữ bên cạnh
+            marginInline: `${((emScale - 1) * 0.5).toFixed(3)}em`,
             fontWeight: 900,
             transform: `scale(${(emScale * pop).toFixed(3)})`,
             transformOrigin: "50% 70%",
@@ -229,6 +231,7 @@ const Cue: React.FC<{
           lineHeight: 1.3,
           letterSpacing: "-0.02em",
           textAlign: "center",
+          textTransform: style?.textCase && style.textCase !== "none" ? (style.textCase === "upper" ? "uppercase" : style.textCase === "lower" ? "lowercase" : "capitalize") : undefined,
           color: isStickerHana ? stickerColor : color,
           textShadow,
           maxWidth: "100%",

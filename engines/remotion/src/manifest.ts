@@ -240,6 +240,8 @@ export const subtitleStyleSchema = z.looseObject({
   backdropColor: z.string().optional(),
   blurPx: z.number().min(0).default(20),
   bottomPx: z.number().min(0).optional(),
+  /** Kiểu chữ hoa/thường: none = giữ nguyên như đã gõ, upper = IN HOA, lower = thường, capitalize = Viết Hoa Từng Từ */
+  textCase: z.enum(["none", "upper", "lower", "capitalize"]).optional(),
   /** Màu từ được nhấn (mặc định vàng #FFD400) */
   emphasisColor: z.string().optional(),
   /** Phóng to từ được nhấn, 1 = không phóng (mặc định 1.12) */

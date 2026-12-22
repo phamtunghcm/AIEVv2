@@ -614,6 +614,7 @@ function validateSubtitleStyle(v: unknown, is: Issues): void {
   is.optStr(v, "backdropColor", p);
   is.optNum(v, "blurPx", p, 0);
   is.optNum(v, "bottomPx", p, 0);
+  is.optEnum(v, "textCase", p, ["none", "upper", "lower", "capitalize"]);
   is.optStr(v, "emphasisColor", p);
   is.optNum(v, "emphasisScale", p, 1, 1.6);
   is.optBool(v, "emphasisPop", p);

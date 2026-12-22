@@ -230,8 +230,22 @@ function SubtitleColorFields({
   const hasBox = style.backdrop !== "none" && style.backdrop !== "sticker-hana";
   const setBackdrop = (hex: string, alpha: number, key: string) =>
     edit((tl) => setSubtitleStyle(tl, { backdropColor: hexToRgba(hex, alpha) }), typing(`subtitleStyle:${key}`));
+  const textCase = typeof style.textCase === "string" ? style.textCase : "none";
   return (
     <>
+      <Field label="Kiểu chữ" hint="Chỉ đổi cách hiển thị, nội dung đã gõ giữ nguyên.">
+        <Segmented
+          label="Kiểu chữ"
+          value={textCase}
+          onChange={(v) => edit((tl) => setSubtitleStyle(tl, { textCase: v === "none" ? undefined : (v as "upper" | "lower" | "capitalize") }))}
+          options={[
+            { value: "none", label: "Như đã gõ" },
+            { value: "upper", label: "IN HOA" },
+            { value: "lower", label: "thường" },
+            { value: "capitalize", label: "Viết Hoa" },
+          ]}
+        />
+      </Field>
       <ColorField
         id={`${id}-color`}
         label={t("editor.subtitle.color")}
