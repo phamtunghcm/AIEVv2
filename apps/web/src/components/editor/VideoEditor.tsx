@@ -167,6 +167,7 @@ import {
   type TimelineAiMode,
 } from "./TimelineAi";
 import { Transport } from "./Transport";
+import { useVersionPoll } from "./useVersionPoll";
 import { useFileDrop } from "./useFileDrop";
 import { useUploadQueue, type UploadJob } from "./useUploadQueue";
 import { useLibraryCollapse } from "./useLibraryCollapse";
@@ -177,8 +178,6 @@ import { computeSceneSpans, formatSeconds, sceneDurationFrames, totalFramesOf } 
 const AUTOSAVE_MS = 700;
 /** Tải lại timeline tối đa một lần mỗi khoảng này khi AI đang ghi file */
 const REFETCH_THROTTLE_MS = 1500;
-/** Hỏi lại version của server mỗi khoảng này (tab đang hiện) - bắt thay đổi từ tab khác */
-const VERSION_POLL_MS = 15_000;
 /** Nhãn lịch sử phiên bản cho mọi lần tự lưu (server gộp các PUT cùng nhãn trong 10s) */
 const SAVE_LABEL = "editor";
 /** Tool của agent có thể đã ghi meta.json → tải lại timeline */
@@ -400,25 +399,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
     // resyncTick: SSE vừa nối lại - có thể đã lỡ event AI/job, tải lại cho chắc
   }, [load, resyncTick]);
 
-  // Tab khác (hoặc ai đó sửa meta.json ngoài AI của project) lưu thì SSE không
-  // báo gì - tab đang ngồi yên sẽ không bao giờ biết, tới lúc sửa mới đụng xung
-  // đột. Hỏi lại server định kỳ (chỉ khi tab đang hiện) và ngay khi quay lại
-  // tab: sạch thì nạp bản mới im lặng, đang bẩn thì banner xung đột hiện SỚM
-  // (load() lo cả hai). GET /timeline rẻ: thông số ffprobe cache theo mtime.
-  useEffect(() => {
-    const tick = () => {
-      if (document.visibilityState === "visible" && !saveInFlight.current) requestRefetch();
-    };
-    const timer = window.setInterval(tick, VERSION_POLL_MS);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") requestRefetch();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [requestRefetch]);
+  useVersionPoll(requestRefetch, saveInFlight);
 
   // Phiên AI của project (để lọc SSE agent) + job render đang có
   useEffect(() => {
