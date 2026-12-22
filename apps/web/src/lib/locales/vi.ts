@@ -3033,7 +3033,7 @@ export const vi: Record<string, string> = {
   "editor.caption.new-word": "từ",
   "editor.subtitle.text": "Nội dung",
   "editor.subtitle.text-hint": "Xuống dòng bằng Enter - phụ đề hiện đúng các dòng này.",
-  "editor.subtitle.style": "Kiểu phụ đề (áp cho cả track)",
+  "editor.subtitle.style": "Kiểu phụ đề (cả track)",
   "editor.subtitle.style-hint": "Bỏ trống thì phụ đề giống kiểu karaoke mặc định.",
   "editor.subtitle.style-reset": "Về mặc định",
   "editor.subtitle.size": "Cỡ chữ",

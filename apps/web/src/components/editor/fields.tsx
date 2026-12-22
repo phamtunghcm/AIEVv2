@@ -16,7 +16,8 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactN
 import { Field } from "@/components/Field";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
-import { BACKDROP_PALETTE, QUICK_BACKDROP, QUICK_TEXT, TEXT_PALETTE, useBrandColors } from "./palette";
+import { BACKDROP_PALETTE, QUICK_BACKDROP, QUICK_TEXT, TEXT_PALETTE } from "./palette";
+import { useBrandColors } from "./useBrandColors";
 
 /** Số hiển thị gọn: tối đa `digits` chữ số thập phân, bỏ số 0 thừa. */
 export function fmtNumber(value: number, digits = 2): string {
