@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -p 6868 -H 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/components/editor/*.test.ts"
+    "test": "tsx --test src/components/editor/*.test.ts src/lib/*.test.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
