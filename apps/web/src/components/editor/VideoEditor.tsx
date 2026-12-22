@@ -171,6 +171,7 @@ import {
   type TimelineAiMode,
 } from "./TimelineAi";
 import { Transport } from "./Transport";
+import { useLibraryCollapse } from "./useLibraryCollapse";
 import { computeSceneSpans, formatSeconds, sceneDurationFrames, totalFramesOf } from "./timing";
 
 /** Tự lưu sau khi người dùng ngừng sửa ngần này (ms) */
@@ -188,10 +189,6 @@ const TIMELINE_H_KEY = "aiev-editor-timeline-h";
  */
 const TIMELINE_H_DEFAULT = 336;
 const TIMELINE_H_MIN = 180;
-/** Cột Thư viện gấp/mở - nhớ theo trình duyệt (chỉ là tiện ích, mất thì về mở) */
-const LIBRARY_KEY = "aiev-editor-library";
-/** Cửa sổ hẹp hơn mức này thì cột Thư viện tự gấp (xem toggleLibrary) */
-const LIBRARY_AUTO_COLLAPSE_PX = 1360;
 /** Nhãn lịch sử phiên bản cho mọi lần tự lưu (server gộp các PUT cùng nhãn trong 10s) */
 const SAVE_LABEL = "editor";
 /** Tool của agent có thể đã ghi meta.json → tải lại timeline */
@@ -273,7 +270,6 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [timelineHeight, setTimelineHeight] = useState(TIMELINE_H_DEFAULT);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [libraryCollapsed, setLibraryCollapsed] = useState(false);
   /** Món thư viện đang được thêm (chép file vào project / đo độ dài) */
   const [libraryBusy, setLibraryBusy] = useState<{ key: string; name: string; importing: boolean } | null>(null);
   const [libraryError, setLibraryError] = useState<{ message: string; detail?: string } | null>(null);
@@ -1014,48 +1010,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   // ================================================================ thư viện
 
-  // Lựa chọn của người dùng (nhớ theo trình duyệt) + màn hẹp. Dưới
-  // LIBRARY_AUTO_COLLAPSE_PX (1280px có panel chat mở), cột thư viện ăn mất
-  // chỗ của trình phát → tự gấp, như thanh bên của shell trên route này: lần
-  // gấp tự động KHÔNG ghi vào localStorage, người dùng mở lại trong lúc màn hẹp
-  // thì chỉ có hiệu lực trong phiên (không đè lựa chọn cho màn rộng).
-  const [libraryPref, setLibraryPref] = useState<boolean>(false);
-  const [narrow, setNarrow] = useState(false);
-  const [narrowOverride, setNarrowOverride] = useState<boolean | null>(null);
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(LIBRARY_KEY) === "collapsed") setLibraryPref(true);
-    } catch {
-      // localStorage bị chặn - cột mở như mặc định
-    }
-    const mq = window.matchMedia(`(max-width: ${LIBRARY_AUTO_COLLAPSE_PX - 1}px)`);
-    const update = () => {
-      setNarrow(mq.matches);
-      setNarrowOverride(null);
-    };
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  useEffect(() => {
-    setLibraryCollapsed(narrow ? (narrowOverride ?? true) : libraryPref);
-  }, [narrow, narrowOverride, libraryPref]);
-
-  const toggleLibrary = useCallback(
-    (collapsed: boolean) => {
-      if (narrow) {
-        setNarrowOverride(collapsed);
-        return;
-      }
-      setLibraryPref(collapsed);
-      try {
-        window.localStorage.setItem(LIBRARY_KEY, collapsed ? "collapsed" : "open");
-      } catch {
-        // không nhớ được - vẫn gấp/mở cho phiên này
-      }
-    },
-    [narrow],
-  );
+  const { libraryCollapsed, toggleLibrary } = useLibraryCollapse();
 
   /** Ghi thông số file vừa thêm vào `preview.media` - trim/khối sfx biết độ dài ngay, không chờ tải lại. */
   const rememberMedia = useCallback((rel: string, media: TimelineMediaInfo) => {
