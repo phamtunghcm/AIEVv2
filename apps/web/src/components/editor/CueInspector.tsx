@@ -6,7 +6,7 @@
  */
 
 import { AlertTriangle, Highlighter, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { checkBrandGuard } from "./brandGuard";
 import { Button } from "@/components/Button";
 import { Field, SwitchField } from "@/components/Field";
@@ -210,13 +210,22 @@ function parseBackdrop(v: string | null): { hex: string; alpha: number } | null 
   return { hex: `#${toHex2(+m[1])}${toHex2(+m[2])}${toHex2(+m[3])}`.toUpperCase(), alpha };
 }
 
-function SubtitleColorFields({ id, style }: { id: string; style: Record<string, unknown> }) {
+function SubtitleColorFields({
+  id,
+  style,
+  backdropPicker,
+}: {
+  id: string;
+  style: Record<string, unknown>;
+  /** Ô chọn kiểu nền - đặt giữa màu chữ và màu nền để đọc theo thứ tự chữ → nền */
+  backdropPicker: ReactNode;
+}) {
   const { t } = useT();
   const { edit } = useEditor();
   const textColor = typeof style.color === "string" ? style.color : null;
   const backdropRaw = typeof style.backdropColor === "string" ? style.backdropColor : null;
   const backdrop = parseBackdrop(backdropRaw);
-  const boxless = style.backdrop === "none" || style.backdrop === "sticker-hana";
+  const hasBox = style.backdrop !== "none" && style.backdrop !== "sticker-hana";
   const setBackdrop = (hex: string, alpha: number, key: string) =>
     edit((tl) => setSubtitleStyle(tl, { backdropColor: hexToRgba(hex, alpha) }), typing(`subtitleStyle:${key}`));
   return (
@@ -229,29 +238,31 @@ function SubtitleColorFields({ id, style }: { id: string; style: Record<string, 
         onChange={(hex) => edit((tl) => setSubtitleStyle(tl, { color: hex }), typing("subtitleStyle:color"))}
         onClear={() => edit((tl) => setSubtitleStyle(tl, { color: undefined }))}
       />
-      <ColorField
-        id={`${id}-backdrop-color`}
-        label={t("editor.subtitle.backdrop-color")}
-        value={backdrop ? backdrop.hex : backdropRaw}
-        fallback="#0A1020"
-        palette="backdrop"
-        disabled={boxless}
-        hint={boxless ? t("editor.subtitle.backdrop-color-off") : t("editor.subtitle.backdrop-color-hint")}
-        onChange={(hex) => setBackdrop(hex, backdrop?.alpha ?? BACKDROP_ALPHA, "backdropColor")}
-        onClear={() => edit((tl) => setSubtitleStyle(tl, { backdropColor: undefined }))}
-      />
-      <SliderField
-        id={`${id}-backdrop-alpha`}
-        label={t("editor.subtitle.backdrop-alpha")}
-        value={backdrop ? backdrop.alpha : ENGINE_BACKDROP_ALPHA}
-        min={0}
-        max={1}
-        step={0.05}
-        scale={100}
-        unit="%"
-        disabled={boxless}
-        onChange={(alpha) => setBackdrop(backdrop?.hex ?? "#0A1020", alpha, "backdropAlpha")}
-      />
+      {backdropPicker}
+      {hasBox && (
+        <>
+          <ColorField
+            id={`${id}-backdrop-color`}
+            label={t("editor.subtitle.backdrop-color")}
+            value={backdrop ? backdrop.hex : backdropRaw}
+            fallback="#0A1020"
+            palette="backdrop"
+            onChange={(hex) => setBackdrop(hex, backdrop?.alpha ?? BACKDROP_ALPHA, "backdropColor")}
+            onClear={() => edit((tl) => setSubtitleStyle(tl, { backdropColor: undefined }))}
+          />
+          <SliderField
+            id={`${id}-backdrop-alpha`}
+            label={t("editor.subtitle.backdrop-alpha")}
+            value={backdrop ? backdrop.alpha : ENGINE_BACKDROP_ALPHA}
+            min={0}
+            max={1}
+            step={0.05}
+            scale={100}
+            unit="%"
+            onChange={(alpha) => setBackdrop(backdrop?.hex ?? "#0A1020", alpha, "backdropAlpha")}
+          />
+        </>
+      )}
     </>
   );
 }
@@ -299,52 +310,6 @@ export function SubtitleForm({
       />
       <BrandGuardAlert text={cue.text} />
 
-      <Panel title="Mẫu kiểu phụ đề nhanh">
-        <div className="flex flex-wrap gap-2">
-          <FilterChip
-            active={style.fontFamily === "serif" && style.color === "#F5E6C8"}
-            onClick={() =>
-              edit((tl) =>
-                setSubtitleStyle(tl, {
-                  fontFamily: "serif",
-                  color: "#F5E6C8",
-                  backdropColor: "rgba(18, 14, 10, 0.55)",
-                }),
-              )
-            }
-          >
-            Spa Sang Trọng
-          </FilterChip>
-          <FilterChip
-            active={style.fontFamily === "vietnamese" && style.color === "#FFE14D"}
-            onClick={() =>
-              edit((tl) =>
-                setSubtitleStyle(tl, {
-                  fontFamily: "vietnamese",
-                  color: "#FFE14D",
-                  backdropColor: "rgba(0, 0, 0, 0.72)",
-                }),
-              )
-            }
-          >
-            TikTok Nổi Bật
-          </FilterChip>
-          <FilterChip
-            active={style.fontFamily === "sans" && style.color === "#FFFFFF"}
-            onClick={() =>
-              edit((tl) =>
-                setSubtitleStyle(tl, {
-                  fontFamily: "sans",
-                  color: "#FFFFFF",
-                  backdropColor: "rgba(0, 0, 0, 0.45)",
-                }),
-              )
-            }
-          >
-            Tối Giản
-          </FilterChip>
-        </div>
-      </Panel>
       <CueTimingFields
         kind="subtitles"
         index={index}
@@ -364,37 +329,68 @@ export function SubtitleForm({
           ) : undefined
         }
       >
-        <p className="text-meta text-[var(--text-muted)]">{t("editor.subtitle.style-hint")}</p>
-        <Field label={t("tv.font")} htmlFor={`${id}-font`}>
-          <select
-            id={`${id}-font`}
-            className="input"
-            value={font}
-            onChange={(e) => edit((tl) => setSubtitleStyle(tl, { fontFamily: e.target.value }))}
-          >
-            {!fonts.some((f) => f === font) && <option value={font}>{font}</option>}
-            {fonts.map((f) => (
-              <option key={f} value={f}>
-                {fontLabel(f)}
-              </option>
-            ))}
-          </select>
+        <Field label={t("editor.subtitle.presets")}>
+  <div className="flex flex-wrap gap-2">
+            <FilterChip
+              active={style.fontFamily === "serif" && style.color === "#F5E6C8"}
+              onClick={() =>
+                edit((tl) =>
+                  setSubtitleStyle(tl, {
+                    fontFamily: "serif",
+                    color: "#F5E6C8",
+                    backdropColor: "rgba(18, 14, 10, 0.55)",
+                  }),
+                )
+              }
+            >
+              Spa Sang Trọng
+            </FilterChip>
+            <FilterChip
+              active={style.fontFamily === "vietnamese" && style.color === "#FFE14D"}
+              onClick={() =>
+                edit((tl) =>
+                  setSubtitleStyle(tl, {
+                    fontFamily: "vietnamese",
+                    color: "#FFE14D",
+                    backdropColor: "rgba(0, 0, 0, 0.72)",
+                  }),
+                )
+              }
+            >
+              TikTok Nổi Bật
+            </FilterChip>
+            <FilterChip
+              active={style.fontFamily === "sans" && style.color === "#FFFFFF"}
+              onClick={() =>
+                edit((tl) =>
+                  setSubtitleStyle(tl, {
+                    fontFamily: "sans",
+                    color: "#FFFFFF",
+                    backdropColor: "rgba(0, 0, 0, 0.45)",
+                  }),
+                )
+              }
+            >
+              Tối Giản
+            </FilterChip>
+          </div>
         </Field>
-        <Field label={t("tv.backdrop")}>
-          <Segmented
-            label={t("tv.backdrop")}
-            value={style.backdrop ?? "blur"}
-            onChange={(backdrop) => edit((tl) => setSubtitleStyle(tl, { backdrop }))}
-            options={[
-              { value: "blur", label: t("tv.backdrop.blur") },
-              { value: "solid", label: t("tv.backdrop.solid") },
-              { value: "none", label: t("tv.backdrop.none") },
-              { value: "sticker-hana", label: "Sticker HANA" },
-            ]}
-          />
-        </Field>
-        <SubtitleColorFields id={id} style={style} />
         <div className="grid grid-cols-2 gap-3">
+          <Field label={t("tv.font")} htmlFor={`${id}-font`}>
+            <select
+              id={`${id}-font`}
+              className="input"
+              value={font}
+              onChange={(e) => edit((tl) => setSubtitleStyle(tl, { fontFamily: e.target.value }))}
+            >
+              {!fonts.some((f) => f === font) && <option value={font}>{font}</option>}
+              {fonts.map((f) => (
+                <option key={f} value={f}>
+                  {fontLabel(f)}
+                </option>
+              ))}
+            </select>
+          </Field>
           <NumberField
             id={`${id}-size`}
             label={t("editor.subtitle.size")}
@@ -406,18 +402,37 @@ export function SubtitleForm({
             max={160}
             onCommit={(v) => edit((tl) => setSubtitleStyle(tl, { fontSizePx: Math.round(v) }), styleKey("size"))}
           />
-          <NumberField
-            id={`${id}-bottom`}
-            label={t("editor.subtitle.bottom")}
-            unit="px"
-            digits={0}
-            step={1}
-            value={typeof style.bottomPx === "number" ? style.bottomPx : vertical ? 320 : 130}
-            min={0}
-            max={600}
-            onCommit={(v) => edit((tl) => setSubtitleStyle(tl, { bottomPx: Math.round(v) }), styleKey("bottom"))}
-          />
         </div>
+        <SubtitleColorFields
+          id={id}
+          style={style}
+          backdropPicker={
+            <Field label={t("tv.backdrop")}>
+              <Segmented
+                label={t("tv.backdrop")}
+                value={style.backdrop ?? "blur"}
+                onChange={(backdrop) => edit((tl) => setSubtitleStyle(tl, { backdrop }))}
+                options={[
+                  { value: "blur", label: t("tv.backdrop.blur") },
+                  { value: "solid", label: t("tv.backdrop.solid") },
+                  { value: "none", label: t("tv.backdrop.none") },
+                  { value: "sticker-hana", label: "Sticker HANA" },
+                ]}
+              />
+            </Field>
+          }
+        />
+        <NumberField
+          id={`${id}-bottom`}
+          label={t("editor.subtitle.bottom")}
+          unit="px"
+          digits={0}
+          step={1}
+          value={typeof style.bottomPx === "number" ? style.bottomPx : vertical ? 320 : 130}
+          min={0}
+          max={600}
+          onCommit={(v) => edit((tl) => setSubtitleStyle(tl, { bottomPx: Math.round(v) }), styleKey("bottom"))}
+        />
       </Panel>
     </>
   );

@@ -27,6 +27,10 @@ export const BACKDROP_PALETTE: PaletteGroup[] = [
   { id: "pastel", colors: ["#FFD6E0", "#FFE5B4", "#D4F8C4", "#C6E6FF", "#DCD3FF", "#F5E6C8"] },
 ];
 
+/** Hàng gọn hiển thị sẵn; phần còn lại nằm sau "Thêm màu". */
+export const QUICK_TEXT = ["#FFFFFF", "#000000", "#FFE14D", "#FFB800", "#FF6B35", "#FF3B5C", "#D946EF", "#7C5CFF", "#3D8BFF", "#00D4FF", "#2EE59D", "#F5E6C8"];
+export const QUICK_BACKDROP = ["#000000", "#0A1020", "#1F2937", "#4C1D95", "#831843", "#7C2D12", "#14532D", "#1E3A8A", "#FFFFFF", "#FF3B5C", "#FFB800", "#00D4FF"];
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 /** Một lần tải / project: nhiều ô chọn màu cùng mở không gọi API lặp lại. */
 const brandCache = new Map<string, Promise<string[]>>();

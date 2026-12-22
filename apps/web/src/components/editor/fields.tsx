@@ -16,7 +16,7 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactN
 import { Field } from "@/components/Field";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
-import { BACKDROP_PALETTE, TEXT_PALETTE, useBrandColors } from "./palette";
+import { BACKDROP_PALETTE, QUICK_BACKDROP, QUICK_TEXT, TEXT_PALETTE, useBrandColors } from "./palette";
 
 /** Số hiển thị gọn: tối đa `digits` chữ số thập phân, bỏ số 0 thừa. */
 export function fmtNumber(value: number, digits = 2): string {
@@ -455,13 +455,15 @@ export function ColorField({
   // <input type=color> chỉ nhận #rrggbb - giá trị khác (rgba, tên màu) hiện bằng fallback
   const hex = value && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const brand = useBrandColors();
+  const [more, setMore] = useState(false);
   const groups = palette === "backdrop" ? BACKDROP_PALETTE : TEXT_PALETTE;
+  const quick = palette === "backdrop" ? QUICK_BACKDROP : QUICK_TEXT;
   const pick = (c: string) => {
     if (!disabled) onChange(c);
   };
   const Swatches = ({ label: rowLabel, colors }: { label: string; colors: string[] }) => (
     <div className="flex flex-col gap-1">
-      <span className="text-meta text-[var(--text-muted)]">{rowLabel}</span>
+      {rowLabel !== "" && <span className="text-meta text-[var(--text-muted)]">{rowLabel}</span>}
       <div className="flex flex-wrap gap-2">
         {colors.map((c) => (
           <button
@@ -506,10 +508,16 @@ export function ColorField({
         )}
       </div>
       <div className="mt-2 flex flex-col gap-2">
-        {brand.length > 0 && <Swatches label={t("editor.palette.brand")} colors={brand} />}
-        {groups.map((g) => (
-          <Swatches key={g.id} label={t(`editor.palette.${g.id}`)} colors={g.colors} />
-        ))}
+        <Swatches label="" colors={[...brand, ...quick.filter((c) => !brand.includes(c))]} />
+        {more && groups.map((g) => <Swatches key={g.id} label={t(`editor.palette.${g.id}`)} colors={g.colors} />)}
+        <button
+          type="button"
+          className="self-start text-meta text-[var(--text-muted)] underline-offset-2 hover:underline"
+          aria-expanded={more}
+          onClick={() => setMore((v) => !v)}
+        >
+          {more ? t("editor.palette.less") : t("editor.palette.more")}
+        </button>
       </div>
     </Field>
   );
