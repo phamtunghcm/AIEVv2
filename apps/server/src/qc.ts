@@ -170,11 +170,11 @@ const FFMPEG_TIMEOUT_MS = 120_000;
 
 const STATUS_RANK: Record<QcStatus, number> = { pass: 0, warn: 1, fail: 2 };
 
-function worst(a: QcStatus, b: QcStatus): QcStatus {
+export function worst(a: QcStatus, b: QcStatus): QcStatus {
   return STATUS_RANK[a] >= STATUS_RANK[b] ? a : b;
 }
 
-function fmt(n: number, digits = 2): string {
+export function fmt(n: number, digits = 2): string {
   return Number.isFinite(n) ? n.toFixed(digits) : "?";
 }
 
@@ -217,13 +217,13 @@ interface ProbeResult {
   durationSec: number | null;
 }
 
-function parseNum(v: unknown): number | null {
+export function parseNum(v: unknown): number | null {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
   return Number.isFinite(n) ? n : null;
 }
 
 /** "30/1" -> 30, "30000/1001" -> 29.97 */
-function parseRate(v: unknown): number | null {
+export function parseRate(v: unknown): number | null {
   if (typeof v !== "string") return null;
   const [a, b] = v.split("/");
   const num = parseFloat(a);
@@ -307,7 +307,7 @@ interface LoudnormResult {
 }
 
 /** loudnorm trả "-inf" hoặc <= -70 LUFS đều là im lặng (ngưỡng gate mặc định của EBU R128) */
-function isSilentValue(raw: unknown): boolean {
+export function isSilentValue(raw: unknown): boolean {
   const s = String(raw ?? "").trim().toLowerCase();
   if (s === "-inf" || s === "-infinity") return true;
   const n = parseFloat(s);
@@ -319,7 +319,7 @@ function isSilentValue(raw: unknown): boolean {
  * VÌ SAO "cuối cùng": stderr còn chứa banner/metadata của file, và nếu chain
  * filter có nhiều loudnorm thì mỗi cái in một khối - khối kết quả luôn nằm cuối.
  */
-function parseLoudnormJson(out: string): Record<string, string> | null {
+export function parseLoudnormJson(out: string): Record<string, string> | null {
   const blocks = out.match(/\{[^{}]*\}/g);
   if (!blocks) return null;
   for (let i = blocks.length - 1; i >= 0; i--) {
