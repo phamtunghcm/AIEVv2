@@ -6,10 +6,11 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import type { CaptionCue, CaptionWord } from "../manifest";
+import type { SubtitleStyle, CaptionCue, CaptionWord } from "../manifest";
 import { useMediaSrc } from "../media";
 import { cueBoxAttrs, cueOffsetCss, cueScaleOf } from "./cueTransform";
 import { fadeInOut } from "./fade";
+import { backdropOverride, sharedLook, type SharedLook } from "./sharedStyle";
 import {
   useVietnameseFont,
   VIETNAMESE_FONT_FAMILY,
@@ -35,9 +36,10 @@ const IDLE = "rgba(255,255,255,0.92)";
  * useCurrentFrame() đã trừ đi `from`, nên Cue phải cộng lại rồi truyền xuống
  * (word.start/end khai theo hệ tuyệt đối, xem manifest.ts).
  */
-const Word: React.FC<{ word: CaptionWord; frame: number }> = ({
+const Word: React.FC<{ word: CaptionWord; frame: number; look: SharedLook }> = ({
   word,
   frame,
+  look,
 }) => {
   const spoken = frame >= word.start && frame <= word.end;
 
@@ -54,7 +56,8 @@ const Word: React.FC<{ word: CaptionWord; frame: number }> = ({
       })
     : 1;
 
-  const color = spoken ? (word.hi ? KEYWORD : ACTIVE) : word.hi ? KEYWORD : IDLE;
+  const keyword = look.emColor ?? KEYWORD;
+  const color = spoken ? (word.hi ? keyword : ACTIVE) : word.hi ? keyword : (look.color ?? IDLE);
 
   return (
     <span
@@ -64,7 +67,7 @@ const Word: React.FC<{ word: CaptionWord; frame: number }> = ({
         // flex gap: text node chỉ-khoảng-trắng bị bỏ khi cha là flex, và gap
         // đã cho ra chữ dính nhau ("dữ liệuđơn hàng") ở draft đầu tiên.
         margin: "0 0.2em",
-        transform: `scale(${scale})`,
+        transform: `scale(${scale * (word.hi && look.emScale ? look.emScale : 1)})`,
         transformOrigin: "center bottom",
         color,
         fontWeight: word.hi ? 800 : 700,
@@ -81,7 +84,8 @@ const Word: React.FC<{ word: CaptionWord; frame: number }> = ({
   );
 };
 
-const Cue: React.FC<{ cue: CaptionCue; index: number }> = ({ cue, index }) => {
+const Cue: React.FC<{ cue: CaptionCue; index: number; style?: SubtitleStyle }> = ({ cue, index, style }) => {
+  const look = sharedLook(style);
   const frame = useCurrentFrame(); // 0 tại cue.from (đang trong <Sequence>)
   const { width, height } = useVideoConfig();
   const absFrame = frame + cue.from;
@@ -129,39 +133,43 @@ const Cue: React.FC<{ cue: CaptionCue; index: number }> = ({ cue, index }) => {
           // Dòng chảy chữ bình thường (không flex) — flex bỏ text node khoảng
           // trắng và gap không đáng tin; xuống dòng do line-height lo.
           display: "block",
-          fontFamily: `'${VIETNAMESE_FONT_FAMILY}', 'Segoe UI', sans-serif`,
-          fontSize: Math.round(62 * u),
+          fontFamily: look.fontStack ?? `'${VIETNAMESE_FONT_FAMILY}', 'Segoe UI', sans-serif`,
+          textTransform: look.textTransform,
+          fontSize: Math.round(62 * look.sizeMul * u),
           lineHeight: 1.3,
           letterSpacing: "-0.02em",
           textAlign: "center",
           maxWidth: "100%",
+          ...backdropOverride(look, u),
         }}
       >
         {cue.words.map((word, index) => (
-          <Word key={`${word.text}-${index}`} word={word} frame={absFrame} />
+          <Word key={`${word.text}-${index}`} word={word} frame={absFrame} look={look} />
         ))}
       </div>
     </AbsoluteFill>
   );
 };
 
-export const CaptionTrack: React.FC<{ captions: CaptionCue[] }> = ({
+export const CaptionTrack: React.FC<{ captions: CaptionCue[]; style?: SubtitleStyle }> = ({
   captions,
+  style,
 }) => {
   useVietnameseFont();
   const mediaSrc = useMediaSrc();
+  const look = sharedLook(style);
 
   return (
     <>
       {/* @font-face phải nằm trong DOM render, không import CSS ngoài */}
-      <style>{vietnameseFontFaceCss(mediaSrc)}</style>
+      <style>{vietnameseFontFaceCss(mediaSrc)}{look.faceCss ? look.faceCss(mediaSrc) : ""}</style>
       {captions.map((cue, index) => (
         <Sequence
           key={`cue-${cue.from}-${index}`}
           from={cue.from}
           durationInFrames={cue.durationInFrames}
         >
-          <Cue cue={cue} index={index} />
+          <Cue cue={cue} index={index} style={style} />
         </Sequence>
       ))}
     </>

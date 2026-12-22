@@ -77,6 +77,8 @@ export const SUBTITLE_FONTS: Record<string, SubtitleFont> = {
 };
 
 export const DEFAULT_SUBTITLE_FONT = "vietnamese";
+/** Cỡ chữ mặc định của phụ đề (px, canvas 1080x1920) - mốc để quy cỡ chữ chung cho karaoke/hook */
+export const SUBTITLE_DEFAULT_FONT_SIZE = 62;
 
 /** Id lạ (hoặc bỏ trống) rơi về font tiếng Việt, KHÔNG rơi về không có gì */
 export function resolveSubtitleFont(id?: string): SubtitleFont {

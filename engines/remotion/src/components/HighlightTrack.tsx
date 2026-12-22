@@ -6,10 +6,11 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import type { HighlightCue } from "../manifest";
+import type { HighlightCue, SubtitleStyle } from "../manifest";
 import { useMediaSrc } from "../media";
 import { cueBoxAttrs, cueOffsetCss, cueScaleOf } from "./cueTransform";
 import { fadeInOut } from "./fade";
+import { backdropOverride, sharedLook } from "./sharedStyle";
 import { useVietnameseFont, VIETNAMESE_FONT_FAMILY, vietnameseFontFaceCss } from "./vietnameseFont";
 
 /**
@@ -41,11 +42,13 @@ const ACCENTS = {
   cool: { text: "#37bdf8", glow: "rgba(55,189,248,0.45)", bar: "linear-gradient(90deg,#37bdf8,#8fd9ff)" },
 } as const;
 
-const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean }> = ({
+const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean; style?: SubtitleStyle }> = ({
   cue,
   index,
   raised,
+  style,
 }) => {
+  const look = sharedLook(style);
   const frame = useCurrentFrame(); // 0 tại cue.from (đang trong <Sequence>)
   const { width, height } = useVideoConfig();
   const last = cue.durationInFrames - 1;
@@ -122,7 +125,9 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean }> = ({
             : `${Math.round(22 * u)}px ${Math.round(40 * u)}px ${Math.round(26 * u)}px`,
           maxWidth: "100%",
           textAlign: "center",
-          fontFamily: `'${VIETNAMESE_FONT_FAMILY}', 'Segoe UI', sans-serif`,
+          fontFamily: look.fontStack ?? `'${VIETNAMESE_FONT_FAMILY}', 'Segoe UI', sans-serif`,
+          textTransform: look.textTransform,
+          ...backdropOverride(look, u),
         }}
       >
         {cue.kicker ? (
@@ -144,11 +149,11 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean }> = ({
           style={{
             // Chữ ĐẶC (không background-clip) → dấu tiếng Việt không bao giờ
             // bị cắt cụt; nhấn bằng màu accent thay vì gradient text.
-            fontSize: Math.round((main ? 76 : 50) * u),
+            fontSize: Math.round((main ? 76 : 50) * look.sizeMul * u),
             fontWeight: 800,
             lineHeight: 1.14,
             letterSpacing: "-0.03em",
-            color: "#ffffff",
+            color: look.color ?? "#ffffff",
             // Tách từ bằng margin đối xứng — text node khoảng trắng không đáng
             // tin (bài học CaptionTrack: "dữ liệuđơn hàng").
             display: "block",
@@ -160,8 +165,10 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean }> = ({
               style={{
                 display: "inline-block",
                 margin: "0 0.13em",
-                color: part.hi ? accent.text : "#ffffff",
+                color: part.hi ? (look.emColor ?? accent.text) : (look.color ?? "#ffffff"),
                 filter: part.hi ? `drop-shadow(0 0 24px ${accent.glow})` : "none",
+                transform: part.hi && look.emScale ? `scale(${look.emScale})` : undefined,
+                fontWeight: part.hi && look.emScale ? 900 : undefined,
               }}
             >
               {part.t}
@@ -192,21 +199,24 @@ export const HighlightTrack: React.FC<{
   overlays: HighlightCue[];
   /** true khi composition CÓ phụ đề — đẩy band tier "sub" lên trên vùng caption */
   raised?: boolean;
-}> = ({ overlays, raised = false }) => {
+  /** Kiểu chữ chung (manifest.subtitleStyle) - xem sharedStyle.ts */
+  style?: SubtitleStyle;
+}> = ({ overlays, raised = false, style }) => {
   useVietnameseFont();
   const mediaSrc = useMediaSrc();
+  const look = sharedLook(style);
 
   return (
     <>
       {/* @font-face phải nằm trong DOM render, không import CSS ngoài */}
-      <style>{vietnameseFontFaceCss(mediaSrc)}</style>
+      <style>{vietnameseFontFaceCss(mediaSrc)}{look.faceCss ? look.faceCss(mediaSrc) : ""}</style>
       {overlays.map((cue, index) => (
         <Sequence
           key={`hl-${cue.from}-${index}`}
           from={cue.from}
           durationInFrames={cue.durationInFrames}
         >
-          <Cue cue={cue} index={index} raised={raised} />
+          <Cue cue={cue} index={index} raised={raised} style={style} />
         </Sequence>
       ))}
     </>

@@ -159,6 +159,7 @@ export function Inspector({
             key={`c${selection.index}`}
             index={selection.index}
             cue={timeline.captions[selection.index]}
+            timeline={timeline}
           />
         ) : null;
         break;
@@ -180,6 +181,7 @@ export function Inspector({
             key={`o${selection.index}`}
             index={selection.index}
             cue={timeline.overlays[selection.index]}
+            timeline={timeline}
           />
         ) : null;
         break;

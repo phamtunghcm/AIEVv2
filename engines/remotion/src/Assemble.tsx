@@ -87,6 +87,7 @@ export const Assemble: React.FC<Manifest> = (manifest) => {
       {overlays.length > 0 ? (
         <HighlightTrack
           overlays={overlays}
+          style={subtitleStyle}
           raised={captions.length > 0 || subtitles.length > 0}
         />
       ) : null}
@@ -106,7 +107,7 @@ export const Assemble: React.FC<Manifest> = (manifest) => {
       ) : null}
 
       {/* Phụ đề karaoke nằm TRÊN mọi scene, dưới không có gì — overlay cuối cùng */}
-      {captions.length > 0 ? <CaptionTrack captions={captions} /> : null}
+      {captions.length > 0 ? <CaptionTrack captions={captions} style={subtitleStyle} /> : null}
 
       {/* Voice: xương sống sync — một track chạy suốt từ frame 0 */}
       {audio.voice && !audio.voiceMuted ? (
