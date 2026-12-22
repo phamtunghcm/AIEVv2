@@ -6,7 +6,7 @@
   "scripts": {
     "studio": "remotion studio",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/duration.test.ts src/color.test.ts src/layerGeometry.test.ts"
+    "test": "tsx --test src/duration.test.ts src/color.test.ts src/layerGeometry.test.ts src/manifest.test.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.538",
