@@ -71,7 +71,7 @@ import {
 } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-import { useAgentEvents, useEvents, useJobEvents, useUploadEvents } from "@/lib/useEvents";
+import { useAgentEvents, useEvents, useJobEvents } from "@/lib/useEvents";
 import { ProgressBar } from "@/components/ProgressBar";
 import { AiImagePanel, type AiImagePurpose } from "./AiImagePanel";
 import { CanvasOverlay, type CanvasTarget } from "./CanvasOverlay";
@@ -87,7 +87,6 @@ import { EDITOR_OVERWRITE_LABEL, HistoryModal, type RestoreOutcome } from "./His
 import { Inspector, primaryTextFieldId, type InspectorActions } from "./Inspector";
 import {
   dropTracksOf,
-  fileKindOf,
   isFileDrag,
   projectRelPath,
   type DropTarget,
@@ -170,6 +169,7 @@ import {
   type TimelineAiMode,
 } from "./TimelineAi";
 import { Transport } from "./Transport";
+import { useUploadQueue, type UploadJob } from "./useUploadQueue";
 import { useLibraryCollapse } from "./useLibraryCollapse";
 import { TIMELINE_H_DEFAULT, TIMELINE_H_MIN, useTimelineResize } from "./useTimelineResize";
 import { computeSceneSpans, formatSeconds, sceneDurationFrames, totalFramesOf } from "./timing";
@@ -192,25 +192,6 @@ const isRenderJob = (job: Job): boolean =>
   job.type === "assemble-final";
 
 const isActive = (job: Job): boolean => job.status === "queued" || job.status === "running";
-
-/** Một file đang/đã tải lên từ thả-file hoặc nút "Tải lên" của thư viện. */
-interface UploadRow {
-  id: number;
-  name: string;
-  status: "queued" | "uploading" | "done" | "error";
-  received: number;
-  /** 0 = chưa biết tổng (chưa có event tiến độ) → thanh vô định */
-  total: number;
-  error?: string;
-}
-
-/** Một file trong hàng đợi tải lên + chỗ chèn (null = chỉ vào thư viện). */
-interface UploadJob {
-  row: number;
-  file: File;
-  /** Dùng CHUNG cho mọi file của một lượt thả: chèn xong một file thì dời tiếp (scene kế / sau layer trước) */
-  target: { drop: DropTarget; nextSceneIndex: number; nextFrame: number } | null;
-}
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -1182,27 +1163,8 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   // ================================================================ tải file lên (thả từ máy / nút "Tải lên")
 
-  const [uploads, setUploads] = useState<UploadRow[]>([]);
-  const uploadQueue = useRef<UploadJob[]>([]);
-  const uploadRunning = useRef(false);
-  /** Dòng đang tải - event SSE `upload` của project (server nhận file) đổ tiến độ vào đây */
-  const activeUploadRow = useRef<number | null>(null);
-  const uploadSeq = useRef(0);
   /** Đang kéo file từ máy qua trình chỉnh sửa: "true" nhận được / "reject" chỉ đọc */
   const [fileDrag, setFileDrag] = useState<"true" | "reject" | null>(null);
-
-  const patchUpload = useCallback((id: number, patch: Partial<UploadRow>) => {
-    setUploads((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  }, []);
-
-  // Tải tuần tự nên tại mỗi lúc chỉ có MỘT request của trang này đang gửi: mọi
-  // event tiến độ của project trong lúc đó là của nó (tải từ điện thoại cùng lúc
-  // thì có thể lẫn - chỉ là thanh tiến độ, file nào vẫn đúng file đó)
-  useUploadEvents((e) => {
-    const row = activeUploadRow.current;
-    if (row === null || e.projectId !== projectId || e.done) return;
-    patchUpload(row, { received: e.received ?? 0, total: e.total ?? 0 });
-  });
 
   /** Chèn file vừa tải lên vào đúng track của lượt thả (null = chỉ vào thư viện). */
   const insertUploaded = useCallback(
@@ -1252,65 +1214,15 @@ export function VideoEditor({ projectId }: { projectId: string }) {
     [edit, fps, measure],
   );
 
-  const runUploads = useCallback(async () => {
-    if (uploadRunning.current) return;
-    uploadRunning.current = true;
-    try {
-      for (let job = uploadQueue.current.shift(); job; job = uploadQueue.current.shift()) {
-        activeUploadRow.current = job.row;
-        patchUpload(job.row, { status: "uploading" });
-        try {
-          const saved = await uploadAsset(job.file, "project", projectId);
-          activeUploadRow.current = null;
-          patchUpload(job.row, { status: "done" });
-          setAssetsTick((n) => n + 1);
-          const rel = projectRelPath(saved.relPath, projectId);
-          const kind = saved.kind !== "other" ? saved.kind : fileKindOf(job.file);
-          await insertUploaded(rel, kind, job.target);
-        } catch (err) {
-          activeUploadRow.current = null;
-          patchUpload(job.row, { status: "error", error: err instanceof Error ? err.message : String(err) });
-        }
-      }
-    } finally {
-      activeUploadRow.current = null;
-      uploadRunning.current = false;
-    }
-  }, [insertUploaded, patchUpload, projectId]);
-
-  /**
-   * Tải các file vào assets của project, TUẦN TỰ (một file lớn không tranh băng
-   * thông với file sau, tiến độ đọc được). `target` = chỗ thả trên timeline;
-   * null = chỉ vào thư viện. Đang chỉ đọc (AI sửa) thì vẫn tải vào thư viện
-   * nhưng không chèn gì vào timeline.
-   */
-  const uploadFiles = useCallback(
-    (files: File[], target: DropTarget | null) => {
-      if (files.length === 0) return;
-      const shared =
-        target && !readOnlyRef.current
-          ? { drop: target, nextSceneIndex: target.sceneIndex, nextFrame: target.frame }
-          : null;
-      if (target && readOnlyRef.current) flashNotice(t("editor.drop.readonly"));
-      const rows: UploadRow[] = files.map((f) => {
-        uploadSeq.current += 1;
-        return { id: uploadSeq.current, name: f.name, status: "queued", received: 0, total: f.size };
-      });
-      setUploads((cur) => [...cur.filter((r) => r.status !== "done"), ...rows]);
-      files.forEach((file, i) => uploadQueue.current.push({ row: rows[i].id, file, target: shared }));
-      void runUploads();
-    },
-    [flashNotice, runUploads, t],
-  );
-
-  // Dòng xong tự ẩn sau 4s; dòng lỗi ở lại tới khi người dùng đóng
-  useEffect(() => {
-    if (!uploads.some((r) => r.status === "done") || uploads.some((r) => r.status === "uploading" || r.status === "queued")) return;
-    const timer = window.setTimeout(() => setUploads((cur) => cur.filter((r) => r.status !== "done")), 4000);
-    return () => window.clearTimeout(timer);
-  }, [uploads]);
-
-  const uploadingNow = uploads.some((r) => r.status === "uploading" || r.status === "queued");
+  const onUploaded = useCallback(() => setAssetsTick((n) => n + 1), []);
+  const { uploads, setUploads, uploadFiles, uploadingNow } = useUploadQueue({
+    projectId,
+    readOnlyRef,
+    insertUploaded,
+    onUploaded,
+    flashNotice,
+    dropReadonlyMessage: t("editor.drop.readonly"),
+  });
 
   // ================================================================ sao chép / dán
 
