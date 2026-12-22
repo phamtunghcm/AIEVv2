@@ -3066,7 +3066,7 @@ export const vi: Record<string, string> = {
   "editor.overlay.kicker": "Nhãn nhỏ phía trên",
   "editor.overlay.kicker-hint": "Ví dụ \"Sự kiện\" - bỏ trống thì không hiện.",
   "editor.overlay.parts": "Nội dung",
-  "editor.overlay.parts-hint": "Mỗi dòng là một mẩu chữ; bật bút dạ quang để tô màu nhấn mẩu đó.",
+  "editor.overlay.parts-hint": "Mỗi dòng là một mẩu chữ. Muốn nhấn từ nào thì bấm từ đó ở mục Nhấn mạnh chữ trọng điểm bên dưới.",
   "editor.overlay.part-n": "Mẩu chữ {n}",
   "editor.overlay.part-hi": "Tô màu nhấn",
   "editor.overlay.remove-part": "Bỏ mẩu chữ này",

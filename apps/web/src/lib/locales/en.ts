@@ -3073,7 +3073,7 @@ export const en: Record<string, string> = {
   "editor.overlay.kicker": "Small label above",
   "editor.overlay.kicker-hint": "For example \"Event\" - leave empty to hide it.",
   "editor.overlay.parts": "Content",
-  "editor.overlay.parts-hint": "Each row is a piece of text; toggle the highlighter to give it the accent color.",
+  "editor.overlay.parts-hint": "Each row is a piece of text. To emphasize a word, click it in the Emphasis section below.",
   "editor.overlay.part-n": "Text piece {n}",
   "editor.overlay.part-hi": "Accent color",
   "editor.overlay.remove-part": "Remove this piece",

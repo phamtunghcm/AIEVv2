@@ -14,7 +14,9 @@ import { IconButton } from "@/components/IconButton";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
 import { FilterChip } from "@/components/Toolbar";
-import { SUBTITLE_FONTS } from "@/lib/api";
+import { SUBTITLE_FONTS, type Timeline } from "@/lib/api";
+import { EmphasisPanel } from "./CueInspector";
+import { CaseField, EmphasisStyleFields } from "./TextStyleShared";
 import { useT } from "@/lib/i18n";
 import { useEditor } from "./EditorContext";
 import { ColorField, fmtNumber, NumberField, ReadOnlyRow, SliderField, TextField } from "./fields";
@@ -42,7 +44,7 @@ function useLayerKindLabel(): (kind: string) => string {
   };
 }
 
-export function LayerForm({ layer, actions }: { layer: TimelineLayer; actions: InspectorActions }) {
+export function LayerForm({ layer, actions, timeline }: { layer: TimelineLayer; actions: InspectorActions; timeline: Timeline }) {
   const { t, tf } = useT();
   const { fps, ops, edit } = useEditor();
   const kindLabel = useLayerKindLabel();
@@ -102,6 +104,7 @@ export function LayerForm({ layer, actions }: { layer: TimelineLayer; actions: I
         />
       </div>
 
+      {kind === "text" && <EmphasisPanel kind="layers" index={0} layerId={layer.id} timeline={timeline} />}
       {kind === "text" && <TextStyleSection layer={layer} idPrefix={lid} patch={patch} />}
       {kind === "shape" && <ShapeStyleSection layer={layer} idPrefix={lid} patch={patch} />}
 
@@ -303,26 +306,26 @@ function TextStyleSection({ layer, idPrefix, patch }: { layer: TimelineLayer; id
           ))}
         </select>
       </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <NumberField
-          id={`${idPrefix}-size`}
-          label={t("editor.inspector2.font-size")}
-          unit="px"
-          digits={0}
-          step={1}
-          value={readNum(style.fontSizePx, DEFAULT_TEXT_PX)}
-          min={8}
-          max={600}
-          onCommit={(v) => set({ fontSizePx: Math.round(v) }, "size")}
-        />
-        <ColorField
-          id={`${idPrefix}-color`}
-          label={t("editor.inspector2.text-color")}
-          value={readStr(style.color)}
-          fallback={VIDEO_WHITE}
-          onChange={(v) => set({ color: v }, "color")}
-        />
-      </div>
+      <NumberField
+        id={`${idPrefix}-size`}
+        label={t("editor.inspector2.font-size")}
+        unit="px"
+        digits={0}
+        step={1}
+        value={readNum(style.fontSizePx, DEFAULT_TEXT_PX)}
+        min={8}
+        max={600}
+        onCommit={(v) => set({ fontSizePx: Math.round(v) }, "size")}
+      />
+      <CaseField style={style} set={set} />
+      <ColorField
+        id={`${idPrefix}-color`}
+        label={t("editor.inspector2.text-color")}
+        value={readStr(style.color)}
+        fallback={VIDEO_WHITE}
+        onChange={(v) => set({ color: v }, "color")}
+      />
+      <EmphasisStyleFields id={idPrefix} style={style} set={set} />
       <Field label={t("editor.inspector2.font-weight")}>
         <Segmented
           label={t("editor.inspector2.font-weight")}

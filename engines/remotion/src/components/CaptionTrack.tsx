@@ -28,7 +28,7 @@ import {
  */
 
 const ACTIVE = "#19c8ff";
-const KEYWORD = "#ffcf4d";
+const KEYWORD = "#FFD400"; // cùng màu chữ nhấn mặc định của phụ đề/hook/layer chữ
 const IDLE = "rgba(255,255,255,0.92)";
 
 /**

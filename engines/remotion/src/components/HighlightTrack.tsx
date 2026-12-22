@@ -168,7 +168,7 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean; style?:
               style={{
                 display: "inline-block",
                 margin: "0 0.13em",
-                color: part.hi ? (look.emColor ?? accent.text) : (look.color ?? "#ffffff"),
+                color: part.hi ? (look.emColor ?? "#FFD400") : (look.color ?? "#ffffff"),
                 filter: part.hi ? `drop-shadow(0 0 24px ${accent.glow})` : "none",
                 transform: part.hi && look.emScale ? `scale(${look.emScale})` : undefined,
                 fontWeight: part.hi && look.emScale ? 900 : undefined,
@@ -182,7 +182,7 @@ const Cue: React.FC<{ cue: HighlightCue; index: number; raised: boolean; style?:
                       display: "inline-block",
                       marginInline: `${(((look.emScale ?? 1.12) - 1) * 0.5).toFixed(3)}em`,
                       fontWeight: 900,
-                      color: look.emColor ?? accent.text,
+                      color: look.emColor ?? "#FFD400",
                       filter: `drop-shadow(0 0 24px ${accent.glow})`,
                       transform: `scale(${((look.emScale ?? 1.12) * emPop).toFixed(3)})`,
                       transformOrigin: "50% 70%",

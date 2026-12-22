@@ -21,7 +21,8 @@ import { ColorField, NumberField, SliderField, TextField } from "./fields";
 import { insertCaptionWord, insertHighlightPart, patchCaptionWord, patchHighlightPart, patchOverlay, patchSubtitle, removeCaptionWord, removeHighlightPart, setCaptionText, setSubtitleStyle } from "./ops";
 import type { InspectorActions } from "./Inspector";
 import { typing, CueTimingFields, CuePositionSection } from "./inspectorShared";
-import { autoCaptionCue, autoEmphasisAll, clearEmphasisAll, overlayText, setOverlayEmphasis, setSubtitleEmphasis, toggleCaptionWordHi, toggleOverlayWord, toggleSubtitleWord } from "./emphasisOps";
+import { CaseField, EmphasisStyleFields } from "./TextStyleShared";
+import { overlayEmphasisWords, autoCaptionCue, autoEmphasisAll, clearEmphasisAll, overlayText, setOverlayEmphasis, setSubtitleEmphasis, toggleCaptionWordHi, toggleLayerWord, setLayerEmphasis, toggleOverlayWord, toggleSubtitleWord } from "./emphasisOps";
 import { autoPickEmphasis, normWord } from "@engine/emphasis";
 
 // ================================================================ karaoke
@@ -139,15 +140,6 @@ export function CaptionForm({ index, cue, timeline }: { index: number; cue: Time
             value={word.text}
             onCommit={(text) => edit((tl) => patchCaptionWord(tl, index, safeIndex, { text }), key("text"))}
           />
-          <SwitchField
-            id={`${id}-w-hi`}
-            label={t("editor.caption.word-hi")}
-            hint={t("editor.caption.word-hi-hint")}
-            checked={word.hi === true}
-            onChange={(on) =>
-              edit((tl) => patchCaptionWord(tl, index, safeIndex, { hi: on ? true : undefined }))
-            }
-          />
           <div className="grid grid-cols-2 gap-3">
             <NumberField
               id={`${id}-w-start`}
@@ -232,22 +224,9 @@ function SubtitleColorFields({
   const hasBox = style.backdrop !== "none" && style.backdrop !== "sticker-hana";
   const setBackdrop = (hex: string, alpha: number, key: string) =>
     edit((tl) => setSubtitleStyle(tl, { backdropColor: hexToRgba(hex, alpha) }), typing(`subtitleStyle:${key}`));
-  const textCase = typeof style.textCase === "string" ? style.textCase : "none";
   return (
     <>
-      <Field label="Kiểu chữ" hint="Chỉ đổi cách hiển thị, nội dung đã gõ giữ nguyên.">
-        <Segmented
-          label="Kiểu chữ"
-          value={textCase}
-          onChange={(v) => edit((tl) => setSubtitleStyle(tl, { textCase: v === "none" ? undefined : (v as "upper" | "lower" | "capitalize") }))}
-          options={[
-            { value: "none", label: "Như đã gõ" },
-            { value: "upper", label: "IN HOA" },
-            { value: "lower", label: "thường" },
-            { value: "capitalize", label: "Viết Hoa" },
-          ]}
-        />
-      </Field>
+      <CaseField style={style} set={(c, k) => edit((tl) => setSubtitleStyle(tl, c as never), k ? typing(`subtitleStyle:${k}`) : undefined)} />
       <ColorField
         id={`${id}-color`}
         label={t("editor.subtitle.color")}
@@ -312,7 +291,6 @@ function TextStylePanel({ timeline, idPrefix: id, withBottom = false }: { timeli
     }
   };
   const font = typeof style.fontFamily === "string" ? style.fontFamily : "vietnamese";
-  const emColor = typeof style.emphasisColor === "string" ? style.emphasisColor : "#FFD400";
   return (
     <Panel
         title="Kiểu chữ chung (phụ đề · karaoke · hook)"
@@ -418,32 +396,7 @@ function TextStylePanel({ timeline, idPrefix: id, withBottom = false }: { timeli
             </Field>
           }
         />
-      <ColorField
-        id={`${id}-em-color`}
-        label="Màu chữ nhấn (cả video)"
-        value={emColor}
-        fallback="#FFD400"
-        palette="text"
-        onChange={(hex) => edit((tl) => setSubtitleStyle(tl, { emphasisColor: hex }), typing("subtitleStyle:emphasisColor"))}
-        onClear={() => edit((tl) => setSubtitleStyle(tl, { emphasisColor: undefined }))}
-      />
-      <SliderField
-        id={`${id}-em-scale`}
-        label="Độ phóng to chữ nhấn"
-        value={typeof style.emphasisScale === "number" ? style.emphasisScale : 1.12}
-        onChange={(v) => edit((tl) => setSubtitleStyle(tl, { emphasisScale: v }), typing("subtitleStyle:emphasisScale"))}
-        min={1}
-        max={1.6}
-        step={0.02}
-        scale={100}
-        unit="%"
-      />
-      <SwitchField
-        id={`${id}-em-pop`}
-        label="Chữ nhấn nảy lên khi hiện"
-        checked={style.emphasisPop !== false}
-        onChange={(v) => edit((tl) => setSubtitleStyle(tl, { emphasisPop: v ? undefined : false }))}
-      />
+        <EmphasisStyleFields id={id} style={style} set={(c, k) => edit((tl) => setSubtitleStyle(tl, c as never), k ? typing(`subtitleStyle:${k}`) : undefined)} />
         {withBottom && (
         <NumberField
           id={`${id}-bottom`}
@@ -461,14 +414,14 @@ function TextStylePanel({ timeline, idPrefix: id, withBottom = false }: { timeli
   );
 }
 
-type EmphasisKind = "subtitles" | "overlays" | "captions";
+type EmphasisKind = "subtitles" | "overlays" | "captions" | "layers";
 
 /**
  * Nhấn mạnh chữ trọng điểm - CÙNG MỘT panel cho phụ đề, hook và karaoke: bấm từ để bật/tắt
  * (thủ công) hoặc để máy tự chọn. Khác nhau chỉ ở chỗ lưu: phụ đề/hook lưu `emphasis` (danh sách
  * từ), karaoke lưu `hi` trên từng từ vì đã có mốc thời gian theo từ.
  */
-function EmphasisPanel({ kind, index, timeline }: { kind: EmphasisKind; index: number; timeline: Timeline }) {
+export function EmphasisPanel({ kind, index, timeline, layerId }: { kind: EmphasisKind; index: number; timeline: Timeline; layerId?: string }) {
   const { edit } = useEditor();
   let words: string[] = [];
   let picked: boolean[] = [];
@@ -476,20 +429,29 @@ function EmphasisPanel({ kind, index, timeline }: { kind: EmphasisKind; index: n
     const cue = timeline.captions[index];
     words = cue?.words.map((w) => w.text) ?? [];
     picked = cue?.words.map((w) => w.hi === true) ?? [];
+  } else if (kind === "layers") {
+    const layer = (timeline.layers ?? []).find((l) => l.id === layerId) as ({ text?: string; emphasis?: unknown } | undefined);
+    const set = new Set((Array.isArray(layer?.emphasis) ? (layer?.emphasis as string[]) : []).map(normWord));
+    words = (layer?.text ?? "").split(/\s+/).filter(Boolean);
+    picked = words.map((w) => set.has(normWord(w)));
   } else {
     const cue = kind === "subtitles" ? timeline.subtitles[index] : timeline.overlays[index];
     const text = kind === "subtitles" ? (cue as TimelineSubtitleCue | undefined)?.text ?? "" : cue ? overlayText(cue as TimelineHighlightCue) : "";
-    const set = new Set((Array.isArray(cue?.emphasis) ? (cue?.emphasis as string[]) : []).map(normWord));
+    const set = new Set((kind === "overlays" && cue ? overlayEmphasisWords(cue as TimelineHighlightCue) : Array.isArray(cue?.emphasis) ? (cue?.emphasis as string[]) : []).map(normWord));
     words = text.split(/\s+/).filter(Boolean);
     picked = words.map((w) => set.has(normWord(w)));
   }
   const toggle = (w: string, i: number) =>
     edit((tl) =>
-      kind === "subtitles" ? toggleSubtitleWord(tl, index, w) : kind === "overlays" ? toggleOverlayWord(tl, index, w) : toggleCaptionWordHi(tl, index, i),
+      kind === "subtitles" ? toggleSubtitleWord(tl, index, w) : kind === "overlays" ? toggleOverlayWord(tl, index, w) : kind === "layers" ? toggleLayerWord(tl, layerId ?? "", w) : toggleCaptionWordHi(tl, index, i),
     );
   const autoThis = () =>
     edit((tl) => {
       if (kind === "captions") return autoCaptionCue(tl, index, 2);
+      if (kind === "layers") {
+        const l = (tl.layers ?? []).find((x) => x.id === layerId);
+        return setLayerEmphasis(tl, layerId ?? "", autoPickEmphasis(l?.text ?? "", 2));
+      }
       const text = kind === "subtitles" ? tl.subtitles[index]?.text ?? "" : tl.overlays[index] ? overlayText(tl.overlays[index]) : "";
       const picks = autoPickEmphasis(text, 2);
       return kind === "subtitles" ? setSubtitleEmphasis(tl, index, picks) : setOverlayEmphasis(tl, index, picks);
@@ -503,6 +465,7 @@ function EmphasisPanel({ kind, index, timeline }: { kind: EmphasisKind; index: n
         captions[index] = { ...cue, words: cue.words.map((w) => ({ ...w, hi: undefined })) };
         return { ...tl, captions };
       }
+      if (kind === "layers") return setLayerEmphasis(tl, layerId ?? "", []);
       return kind === "subtitles" ? setSubtitleEmphasis(tl, index, []) : setOverlayEmphasis(tl, index, []);
     });
   return (
@@ -637,17 +600,6 @@ export function OverlayForm({ index, cue, timeline }: { index: number; cue: Time
             ]}
           />
         </Field>
-        <Field label={t("editor.overlay.accent")}>
-          <Segmented
-            label={t("editor.overlay.accent")}
-            value={cue.accent ?? "hot"}
-            onChange={(accent) => edit((tl) => patchOverlay(tl, index, { accent }))}
-            options={[
-              { value: "hot", label: t("editor.overlay.accent-hot") },
-              { value: "cool", label: t("editor.overlay.accent-cool") },
-            ]}
-          />
-        </Field>
       </div>
       <CueTimingFields
         kind="overlays"
@@ -716,16 +668,6 @@ function PartRow({
             edit((tl) => patchHighlightPart(tl, cueIndex, partIndex, { t: next }), typing(`overlays:${cueIndex}:p${partIndex}`));
           }}
         />
-        <IconButton
-          label={t("editor.overlay.part-hi")}
-          aria-pressed={hi}
-          className={hi ? "text-[var(--primary)]" : ""}
-          onClick={() =>
-            edit((tl) => patchHighlightPart(tl, cueIndex, partIndex, { hi: hi ? undefined : true }))
-          }
-        >
-          <Highlighter size={16} strokeWidth={1.75} />
-        </IconButton>
         <IconButton
           label={t("editor.overlay.remove-part")}
           tone="danger"

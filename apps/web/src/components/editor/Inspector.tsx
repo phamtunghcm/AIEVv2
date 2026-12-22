@@ -210,7 +210,7 @@ export function Inspector({
       case "layer": {
         title = t("editor.inspector2.layer");
         const layer = layerById(timeline, selection.id);
-        body = layer ? <LayerForm key={selection.id} layer={layer} actions={actions} /> : null;
+        body = layer ? <LayerForm key={selection.id} layer={layer} actions={actions} timeline={timeline} /> : null;
         break;
       }
     }

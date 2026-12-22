@@ -430,7 +430,14 @@ function validateLayers(v: unknown, is: Issues): void {
         is.optNum(st, "radiusPx", sp, 0, 5000);
         is.optNum(st, "strokeWidthPx", sp, 0, 100);
         is.optBool(st, "shadow", sp);
+        is.optEnum(st, "textCase", sp, ["none", "upper", "lower", "capitalize"]);
+        is.optStr(st, "emphasisColor", sp);
+        is.optNum(st, "emphasisScale", sp, 1, 1.6);
+        is.optBool(st, "emphasisPop", sp);
       }
+    }
+    if (l.emphasis !== undefined && !(Array.isArray(l.emphasis) && l.emphasis.every((w) => typeof w === "string"))) {
+      is.add(`${p}.emphasis`, "emphasis phải là mảng chuỗi (các từ được nhấn)");
     }
     is.optNum(l, "width", p, 0.05, 2);
     is.optNum(l, "aspect", p, 0.05, 20);

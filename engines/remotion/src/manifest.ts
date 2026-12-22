@@ -350,6 +350,11 @@ export const layerStyleSchema = z.looseObject({
   strokeColor: z.string().optional(),
   strokeWidthPx: z.number().min(0).max(100).optional(),
   shadow: z.boolean().optional(),
+  /** Cùng bộ chọn chữ với phụ đề/hook: hoa-thường + kiểu chữ nhấn (xem subtitleStyleSchema) */
+  textCase: z.enum(["none", "upper", "lower", "capitalize"]).optional(),
+  emphasisColor: z.string().optional(),
+  emphasisScale: z.number().min(1).max(1.6).optional(),
+  emphasisPop: z.boolean().optional(),
 });
 
 export const layerKeyframeSchema = z.looseObject({
@@ -386,6 +391,8 @@ export const layerSchema = z.looseObject({
   volume: z.number().min(0).max(2).optional(),
   /** text: cho phép xuống dòng */
   text: z.string().optional(),
+  /** text: các TỪ trọng điểm được nhấn (như subtitleCue.emphasis) */
+  emphasis: z.array(z.string()).optional(),
   style: layerStyleSchema.optional(),
   /** Bề rộng hộp, tỉ lệ theo chiều rộng khung 0.05..2 - mặc định 0.5 */
   width: z.number().min(0.05).max(2).optional(),
