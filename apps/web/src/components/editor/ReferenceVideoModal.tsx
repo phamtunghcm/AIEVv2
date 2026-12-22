@@ -1,11 +1,12 @@
 "use client";
 
-import { Film, Loader2, Sparkles, Upload } from "lucide-react";
+import { Dna, Film, Loader2, Palette, Sparkles, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
-import { uploadAsset } from "@/lib/api";
+import { Panel } from "@/components/Panel";
+import { analyzeReferenceDna, uploadAsset, type ReferenceDna } from "@/lib/api";
 
 const ASPECTS = [
   { id: "all", label: "Toàn bộ phong cách (tổng thể)" },
@@ -25,7 +26,12 @@ export function ReferenceVideoModal({
   onClose,
   projectId,
   onApplyPrompt,
+  onApplyColor,
+  aiDisabled = false,
 }: {
+  /** Chưa đăng nhập Claude: nút giao cho AI bị khóa, áp màu trực tiếp vẫn dùng được */
+  aiDisabled?: boolean;
+  onApplyColor?: (color: Record<string, unknown>) => void;
   open: boolean;
   onClose: () => void;
   projectId: string;
@@ -37,6 +43,41 @@ export function ReferenceVideoModal({
   const [notes, setNotes] = useState("");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dna, setDna] = useState<ReferenceDna | null>(null);
+  const [dnaRel, setDnaRel] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+
+  const analyze = async () => {
+    if (!file || analyzing) return;
+    setAnalyzing(true);
+    setError(null);
+    try {
+      const uploaded = await uploadAsset(file, "project", projectId);
+      const rel = uploaded.relPath.startsWith("video-projects/")
+        ? uploaded.relPath.replace(`video-projects/${projectId}/`, "")
+        : uploaded.relPath;
+      setDnaRel(rel);
+      setDna(await analyzeReferenceDna(projectId, rel));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const dnaPrompt = (d: ReferenceDna, rel: string) => {
+    const c = d.colorAdjust;
+    const lines = [
+      `[Làm theo DNA của ${d.kind === "video" ? "video" : "ảnh"} mẫu "${rel}"]`,
+      `Số đo THẬT đã phân tích (không đoán lại): khung ${d.aspect}, tone màu chủ đạo ${d.palette.join(" ")}.`,
+      `- Màu (thang -1..1 của timeline): sáng ${c.brightness}, tương phản ${c.contrast}, bão hòa ${c.saturation}, nhiệt độ ${c.temperature}, tối viền ${c.vignette}.`,
+    ];
+    if (d.cuts) lines.push(`- Nhịp cắt: ${d.cuts.count} cảnh trong ${d.durationSec}s, trung bình ${d.cuts.avgShotSec}s/cảnh (${d.cuts.pace}). Dựng video của project theo đúng nhịp này.`);
+    if (d.audio?.meanDb != null) lines.push(`- Âm thanh: độ ồn ${d.audio.meanDb} LUFS, đỉnh ${d.audio.maxDb} dBTP - nhạc/giọng của project mix gần mức này.`);
+    lines.push("Áp các thông số này sang video hiện tại (KHÔNG chèn file mẫu vào timeline).");
+    if (notes.trim()) lines.push(`Ghi chú thêm: ${notes.trim()}`);
+    return lines.join("\n");
+  };
 
   const toggle = (id: string) => {
     if (id === "all") {
@@ -91,7 +132,7 @@ export function ReferenceVideoModal({
             <Film size={20} strokeWidth={1.75} className="shrink-0 text-[var(--primary)]" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">
-                {file ? file.name : "Chưa chọn video mẫu (.mp4, .mov)"}
+                {file ? file.name : "Chưa chọn video/ảnh mẫu (.mp4, .mov, .jpg, .png)"}
               </p>
               {file && (
                 <p className="text-meta text-[var(--text-muted)]">
@@ -107,12 +148,14 @@ export function ReferenceVideoModal({
           <input
             ref={inputRef}
             type="file"
-            accept="video/*,.mp4,.mov,.mkv,.m4v"
+            accept="video/*,image/*,.mp4,.mov,.mkv,.m4v"
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0] ?? null;
               e.target.value = "";
               setFile(f);
+              setDna(null);
+              setDnaRel(null);
             }}
           />
         </div>
@@ -158,15 +201,60 @@ export function ReferenceVideoModal({
           />
         </div>
 
+        {dna && dnaRel && (
+          <Panel title={`DNA đã đo (${dna.aspect}, ${dna.durationSec}s${dna.cuts ? `, ${dna.cuts.count} cảnh - nhịp ${dna.cuts.pace}` : ""})`}>
+            <div className="flex flex-wrap items-center gap-2">
+              {dna.palette.map((hex) => (
+                <span key={hex} title={hex} className="h-5 w-8 rounded border border-[var(--border)]" style={{ background: hex }} />
+              ))}
+            </div>
+            <p className="text-meta text-[var(--text-muted)]">
+              Sáng {dna.colorAdjust.brightness} · Tương phản {dna.colorAdjust.contrast} · Bão hòa {dna.colorAdjust.saturation} · Nhiệt độ {dna.colorAdjust.temperature} · Tối viền {dna.colorAdjust.vignette}
+              {dna.audio?.meanDb != null ? ` · Âm thanh ${dna.audio.meanDb} LUFS` : ""}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {onApplyColor && (
+                <Button
+                  variant="secondary"
+                  small
+                  onClick={() => {
+                    onApplyColor({ ...dna.colorAdjust });
+                    onClose();
+                  }}
+                >
+                  <Palette size={14} strokeWidth={1.75} />
+                  Áp màu này cho mọi cảnh (xem ngay)
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                small
+                disabled={aiDisabled}
+                onClick={() => {
+                  onApplyPrompt(dnaPrompt(dna, dnaRel));
+                  onClose();
+                }}
+              >
+                <Sparkles size={14} strokeWidth={1.75} />
+                Giao AI dựng theo DNA (cả nhịp cắt, âm thanh)
+              </Button>
+            </div>
+          </Panel>
+        )}
+
         {error && <Banner tone="danger" message={error} />}
 
         <div className="flex items-center justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={onClose} disabled={uploading}>
             Hủy
           </Button>
+          <Button variant="secondary" disabled={!file || analyzing || uploading} onClick={() => void analyze()}>
+            {analyzing ? <Loader2 size={14} strokeWidth={2} className="animate-spin" /> : <Dna size={14} strokeWidth={2} />}
+            {analyzing ? "Đang đo DNA..." : "Phân tích DNA"}
+          </Button>
           <Button
             variant="primary"
-            disabled={!file || selected.length === 0 || uploading}
+            disabled={!file || selected.length === 0 || uploading || aiDisabled}
             onClick={() => void handleSubmit()}
           >
             {uploading ? (

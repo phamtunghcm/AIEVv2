@@ -84,6 +84,7 @@ import { OnlineHubModal } from "./OnlineHubModal";
 import { EditorErrorBoundary } from "./EditorErrorBoundary";
 import { SubtitleScriptModal } from "./SubtitleScriptModal";
 import { EDITOR_OVERWRITE_LABEL, HistoryModal, type RestoreOutcome } from "./HistoryModal";
+import { useColorCompare, withoutColor } from "./colorCompare";
 import { Inspector, primaryTextFieldId, type InspectorActions } from "./Inspector";
 import {
   dropTracksOf,
@@ -856,6 +857,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
   const select = useCallback((selection: Selection | null) => dispatch({ type: "select", selection }), []);
   const endCoalesce = useCallback(() => dispatch({ type: "endCoalesce" }), []);
 
+  const compareColor = useColorCompare();
   const flashNotice = useCallback((message: string) => setNotice(message), []);
   const lockBlockedRef = useRef<(track: LockableTrack) => void>(() => {});
   lockBlockedRef.current = (track) => flashNotice(tf("editor.lock.blocked", { track: t(TRACK_LABEL_KEY[track]) }));
@@ -2480,7 +2482,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
                   <PreviewPlayer
                     ref={attachPlayer}
                     projectId={projectId}
-                    timeline={timeline}
+                    timeline={compareColor ? withoutColor(timeline) : timeline}
                     project={info.project}
                     preview={info.preview}
                     controls={false}
@@ -2589,6 +2591,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
           onSessionStarted={onSessionStarted}
           beforeSend={flushSave}
           queued={chatQueued}
+          onApplyColor={(color) => inspectorActions.applyColorToAll?.(color)}
         />
         {aiAnchor && (
           <TimelineAiPopover

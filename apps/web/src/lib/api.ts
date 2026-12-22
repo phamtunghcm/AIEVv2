@@ -4365,6 +4365,29 @@ export type EditorRenderQuality = "draft" | "final";
 
 const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
 
+/** DNA đo thật của video/ảnh mẫu - khớp apps/server/src/dna.ts */
+export interface ReferenceDna {
+  kind: "video" | "image";
+  durationSec: number;
+  width: number;
+  height: number;
+  fps: number;
+  aspect: string;
+  stats: { luma: number; contrastSpread: number; saturation: number; warmth: number; vignette: number; sharpness: number };
+  colorAdjust: { brightness: number; contrast: number; saturation: number; temperature: number; tint: number; vignette: number; blur: number };
+  cuts: { count: number; avgShotSec: number; perMinute: number; pace: string; times: number[] } | null;
+  audio: { meanDb: number | null; maxDb: number | null } | null;
+  palette: string[];
+}
+
+export const analyzeReferenceDna = (projectId: string, path: string) =>
+  // Gọi thẳng server (như upload): phân tích có thể mất vài chục giây, proxy của Next sẽ cắt
+  request<ReferenceDna>(`${serverOrigin()}/api/projects/${encodeURIComponent(projectId)}/reference-dna`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+
 export const getTimeline = (projectId: string) =>
   request<TimelineResponse>(`${projectPath(projectId)}/timeline`);
 

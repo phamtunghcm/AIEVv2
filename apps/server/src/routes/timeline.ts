@@ -44,6 +44,7 @@ import { parseModelEffort } from "./providers.js";
 import { openProjectEditSession } from "./projects.js";
 import { readMusicLibrary } from "./music.js";
 import { readLibrary } from "./sfx.js";
+import { analyzeReference } from "../dna.js";
 import { HttpError, ensureDir, fileKind } from "../util.js";
 
 /**
@@ -304,6 +305,24 @@ router.get("/:id/media-info", async (req, res) => {
   const info = await probeMediaInfo(r.abs);
   if (!info) throw new HttpError(404, "MEDIA_NOT_FOUND", `Không tìm thấy file "${rel}" trong project`);
   res.json(info);
+});
+
+// POST /api/projects/:id/reference-dna { path } → DNA đo thật của video/ảnh mẫu (màu, nhịp cắt, âm thanh)
+router.post("/:id/reference-dna", async (req, res) => {
+  const id = req.params.id;
+  readMeta(id);
+  const rel = typeof req.body?.path === "string" ? req.body.path : "";
+  if (!rel) throw new HttpError(400, "PATH_REQUIRED", "Thiếu path file mẫu (tương đối thư mục project)");
+  const r = resolveProjectPath(projectDirOf(id), rel);
+  if ("error" in r) throw new HttpError(400, "INVALID_PATH", `path "${rel}": ${r.error}`);
+  if (!fs.existsSync(r.abs)) throw new HttpError(404, "MEDIA_NOT_FOUND", `Không tìm thấy file "${rel}" trong project`);
+  const kind = fileKind(r.abs);
+  if (kind !== "video" && kind !== "image") throw new HttpError(400, "NOT_MEDIA", "File mẫu phải là video hoặc ảnh");
+  try {
+    res.json(await analyzeReference(r.abs, kind === "image"));
+  } catch (e) {
+    throw new HttpError(422, "DNA_FAILED", e instanceof Error ? e.message : String(e));
+  }
 });
 
 // ------------------------------------------------------------------ Thư viện SFX / nhạc

@@ -9,6 +9,7 @@ import { CopyCheck, FlipHorizontal2, FlipVertical2, RotateCcw } from "lucide-rea
 import { defaultFontSizePx, LAYER_DEFAULTS } from "@engine/layerGeometry";
 import { CUE_SCALE_MAX, CUE_SCALE_MIN } from "@engine/manifest";
 import { Button } from "@/components/Button";
+import { setColorCompare } from "./colorCompare";
 import { Field } from "@/components/Field";
 import { IconButton } from "@/components/IconButton";
 import { Panel } from "@/components/Panel";
@@ -464,6 +465,18 @@ export function ColorSection({
       title={t("editor.inspector2.color")}
       actions={
         <div className="flex items-center gap-1">
+          <Button
+            variant="secondary"
+            small
+            title="Giữ chuột để xem bản gốc (chưa chỉnh màu), thả ra để xem bản đã chỉnh"
+            onPointerDown={() => setColorCompare(true)}
+            onPointerUp={() => setColorCompare(false)}
+            onPointerLeave={() => setColorCompare(false)}
+            onPointerCancel={() => setColorCompare(false)}
+            onBlur={() => setColorCompare(false)}
+          >
+            Giữ để xem gốc
+          </Button>
           {onApplyToAll && (
             <Button variant="secondary" small onClick={onApplyToAll}>
               Áp dụng tất cả cảnh

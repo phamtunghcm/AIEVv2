@@ -119,7 +119,10 @@ export function EditorChat({
   onSessionStarted,
   beforeSend,
   queued = null,
+  onApplyColor,
 }: {
+  /** Áp một cấu hình màu (DNA mẫu) lên toàn bộ cảnh - sửa thẳng timeline, không qua AI */
+  onApplyColor?: (color: Record<string, unknown>) => void;
   projectId: string;
   selection?: Selection | null;
   timeline?: Timeline;
@@ -304,7 +307,6 @@ export function EditorChat({
           ))}
           <button
             type="button"
-            disabled={claudeAuth === false}
             onClick={() => setRefModalOpen(true)}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--primary)]/40 bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-medium text-[var(--primary)] transition-colors hover:border-[var(--primary)] disabled:opacity-50"
           >
@@ -318,6 +320,8 @@ export function EditorChat({
         open={refModalOpen}
         onClose={() => setRefModalOpen(false)}
         projectId={projectId}
+        onApplyColor={onApplyColor}
+        aiDisabled={claudeAuth === false}
         onApplyPrompt={(prompt) =>
           setLocalQueued({
             id: ++nextLocalQueueId.current,
