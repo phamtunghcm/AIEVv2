@@ -487,8 +487,9 @@ function round3(v: number): number {
  * hiểu được câu - tệ hơn nhiều so với việc nghe hai câu chồng nhẹ lên nhau.
  */
 export function fitCue(naturalSec: number, spanSec: number, gapSec: number): DubFit {
-  const natural = Math.max(0, naturalSec);
-  const span = Math.max(0.01, spanSec);
+  // Số vô nghĩa (NaN/Infinity) không được lọt ra thành tempo NaN rồi vào chuỗi atempo của ffmpeg
+  const natural = Number.isFinite(naturalSec) ? Math.max(0, naturalSec) : 0;
+  const span = Number.isFinite(spanSec) ? Math.max(0.01, spanSec) : 0.01;
   const gap = Math.max(0, Number.isFinite(gapSec) ? gapSec : 0);
   const allowance = span + Math.min(gap, DUB_BLEED_FREE_SEC);
   // "Phòng" thật sự: tới lúc người kế tiếp mở miệng
