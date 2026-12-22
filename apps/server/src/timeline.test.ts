@@ -48,6 +48,23 @@ test("sceneSourceRangeIssues: không phát hiện gì khi file thiếu / không 
   assert.deepEqual(out, []);
 });
 
+// Cần một clip thật; lấy từ project mẫu, không có thì bỏ qua (ffmpeg rút gọn không tự tạo clip được).
+const SAMPLE = path.resolve(import.meta.dirname, "../../../video-projects/gioi-thieu-chung-phat-lam/assets/vid-37-tc5-chamsoc-canhtay-doc-01.mov");
+test("sceneSourceRangeIssues: file thật - to vượt độ dài bị báo, to hợp lệ thì không", { skip: !fs.existsSync(SAMPLE) }, async () => {
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), "tl-real-"));
+  try {
+    fs.mkdirSync(path.join(proj, "assets"));
+    fs.copyFileSync(SAMPLE, path.join(proj, "assets", "a.mov"));
+    const bad = await sceneSourceRangeIssues({ scenes: [scene({ to: 99 })] } as never, proj);
+    assert.equal(bad.length, 1);
+    assert.equal(bad[0].path, "scenes[0].to");
+    const ok = await sceneSourceRangeIssues({ scenes: [scene({ from: 0, to: 3 })] } as never, proj);
+    assert.deepEqual(ok, []);
+  } finally {
+    fs.rmSync(proj, { recursive: true, force: true });
+  }
+});
+
 test("fuzz validateTimelinePatch: dữ liệu rác bất kỳ không bao giờ ném lỗi và luôn trả mảng", () => {
   let a = 12345;
   const rnd = () => {
