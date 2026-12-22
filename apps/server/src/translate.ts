@@ -241,7 +241,7 @@ function buildBatchPrompt(input: {
  * (một cue = một dòng đánh số) và chuỗi "=" thành "-" để lời thoại không giả
  * được dấu mốc "===== END SOURCE LINES =====".
  */
-function sanitizeForPrompt(text: string): string {
+export function sanitizeForPrompt(text: string): string {
   return text
     .slice(0, MAX_CUE_CHARS)
     .replace(/\s*\n+\s*/g, " ")
@@ -252,7 +252,7 @@ function sanitizeForPrompt(text: string): string {
 // ---------------------------------------------------------------- gọi Gemini
 
 /** Model lạ vẫn nhận (Google ra model mới liên tục), miễn id sạch - như gemini.ts */
-function resolveModel(model?: string | null): string {
+export function resolveModel(model?: string | null): string {
   return model && /^[a-z0-9][a-z0-9.-]{2,80}$/i.test(model) ? model : DEFAULT_TRANSLATE_MODEL;
 }
 
@@ -334,7 +334,7 @@ async function callGemini(input: {
 }
 
 /** Lấy object JSON đầu tiên trong text - chịu được fence ```json và lời dẫn thừa */
-function firstJsonObject(text: string): Record<string, unknown> | null {
+export function firstJsonObject(text: string): Record<string, unknown> | null {
   const cleaned = text.replace(/```(?:json)?/gi, "");
   const i = cleaned.indexOf("{");
   const j = cleaned.lastIndexOf("}");
@@ -353,7 +353,7 @@ function firstJsonObject(text: string): Record<string, unknown> | null {
  * bao ngoài, gộp xuống dòng thừa. Chế độ "dub" ép về MỘT dòng - bản dịch lồng
  * tiếng đi thẳng vào TTS, ký tự xuống dòng chỉ tổ làm giọng đọc ngắt sai.
  */
-function cleanTranslated(raw: string, mode: "subtitle" | "dub"): string {
+export function cleanTranslated(raw: string, mode: "subtitle" | "dub"): string {
   let out = raw.replace(/\r\n?/g, "\n").trim();
   out = out.replace(/^\[\s*\d+\s*\]\s*/, "");
   if (out.length >= 2 && out.startsWith('"') && out.endsWith('"')) {
@@ -499,7 +499,7 @@ function recordUsage(input: TranslateCuesInput, inTok: number, outTok: number): 
 }
 
 /** Chia cue thành các lô theo trần ký tự + trần số mục (xem hằng số ở đầu file) */
-function splitBatches(cues: TranslateSourceCue[]): TranslateSourceCue[][] {
+export function splitBatches(cues: TranslateSourceCue[]): TranslateSourceCue[][] {
   const batches: TranslateSourceCue[][] = [];
   let current: TranslateSourceCue[] = [];
   let chars = 0;
