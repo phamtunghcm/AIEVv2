@@ -30,7 +30,6 @@ import {
   useReducer,
   useRef,
   useState,
-  type DragEvent as ReactDragEvent,
 } from "react";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
@@ -87,7 +86,6 @@ import { EDITOR_OVERWRITE_LABEL, HistoryModal, type RestoreOutcome } from "./His
 import { Inspector, primaryTextFieldId, type InspectorActions } from "./Inspector";
 import {
   dropTracksOf,
-  isFileDrag,
   projectRelPath,
   type DropTarget,
   type LibraryItem,
@@ -169,6 +167,7 @@ import {
   type TimelineAiMode,
 } from "./TimelineAi";
 import { Transport } from "./Transport";
+import { useFileDrop } from "./useFileDrop";
 import { useUploadQueue, type UploadJob } from "./useUploadQueue";
 import { useLibraryCollapse } from "./useLibraryCollapse";
 import { TIMELINE_H_DEFAULT, TIMELINE_H_MIN, useTimelineResize } from "./useTimelineResize";
@@ -1163,8 +1162,6 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   // ================================================================ tải file lên (thả từ máy / nút "Tải lên")
 
-  /** Đang kéo file từ máy qua trình chỉnh sửa: "true" nhận được / "reject" chỉ đọc */
-  const [fileDrag, setFileDrag] = useState<"true" | "reject" | null>(null);
 
   /** Chèn file vừa tải lên vào đúng track của lượt thả (null = chỉ vào thư viện). */
   const insertUploaded = useCallback(
@@ -1676,57 +1673,12 @@ export function VideoEditor({ projectId }: { projectId: string }) {
 
   // ================================================================ thả file từ máy
 
-  // Thả trong trình chỉnh sửa do handler của `.editor-root` (và TimelinePanel cho
-  // track Video/Layer/SFX) lo. Ở đây chỉ là LƯỚI AN TOÀN cho phần còn lại của
-  // trang (thanh bên của shell, panel AI…): file thả ra ngoài editor mà không ai
-  // nhận thì trình duyệt sẽ MỞ file thay trang - mất trình chỉnh sửa và mọi thay
-  // đổi chưa lưu. Handler React chạy trước (gắn ở root của app) nên
-  // `defaultPrevented` = đã có nơi nhận.
-  useEffect(() => {
-    const hasFiles = (e: DragEvent): boolean => !!e.dataTransfer && isFileDrag(Array.from(e.dataTransfer.types));
-    const onDragOver = (e: DragEvent) => {
-      if (!hasFiles(e) || e.defaultPrevented) return;
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
-    };
-    const onDrop = (e: DragEvent) => {
-      if (hasFiles(e) && !e.defaultPrevented) e.preventDefault();
-      setFileDrag(null);
-    };
-    const onDragEnd = () => setFileDrag(null);
-    window.addEventListener("dragover", onDragOver);
-    window.addEventListener("drop", onDrop);
-    window.addEventListener("dragend", onDragEnd);
-    return () => {
-      window.removeEventListener("dragover", onDragOver);
-      window.removeEventListener("drop", onDrop);
-      window.removeEventListener("dragend", onDragEnd);
-    };
-  }, []);
-
-  const onRootDragOver = (e: ReactDragEvent<HTMLDivElement>) => {
-    if (!isFileDrag([...e.dataTransfer.types])) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = readOnly ? "none" : "copy";
-    const next = readOnly ? "reject" : "true";
-    if (fileDrag !== next) setFileDrag(next);
-  };
-  const onRootDragLeave = (e: ReactDragEvent<HTMLDivElement>) => {
-    const to = e.relatedTarget;
-    if (to instanceof Node && e.currentTarget.contains(to)) return;
-    setFileDrag(null);
-  };
-  const onRootDrop = (e: ReactDragEvent<HTMLDivElement>) => {
-    if (!isFileDrag([...e.dataTransfer.types])) return;
-    e.preventDefault();
-    setFileDrag(null);
-    if (readOnly) {
-      flashNotice(t("editor.drop.readonly-blocked"));
-      return;
-    }
-    // Ngoài track Video/Layer/SFX (TimelinePanel đã chặn lan khi thả lên đó): chỉ vào thư viện
-    uploadFiles(Array.from(e.dataTransfer.files), null);
-  };
+  const { fileDrag, rootDragProps } = useFileDrop({
+    readOnly,
+    uploadFiles,
+    flashNotice,
+    readonlyBlockedMessage: t("editor.drop.readonly-blocked"),
+  });
 
   // ================================================================ render
 
@@ -2246,9 +2198,7 @@ export function VideoEditor({ projectId }: { projectId: string }) {
       <div
         className="editor-root"
         data-filedrop={fileDrag ?? undefined}
-        onDragOver={onRootDragOver}
-        onDragLeave={onRootDragLeave}
-        onDrop={onRootDrop}
+        {...rootDragProps}
       >
         <EditorTopBar
           projectId={projectId}
