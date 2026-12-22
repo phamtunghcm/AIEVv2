@@ -107,7 +107,7 @@ const settingsFile = path.join(paths.dataDir, "render-settings.json");
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /** Kẹp range + ép kiểu một object bất kỳ về RenderSettings hợp lệ - dùng cho cả read lẫn write */
-function normalizeSettings(raw: Record<string, unknown>): RenderSettings {
+export function normalizeSettings(raw: Record<string, unknown>): RenderSettings {
   const base = { ...DEFAULT_RENDER_SETTINGS };
   if (typeof raw.workers === "number") base.workers = clamp(Math.round(raw.workers), 0, maxWorkers);
   if (typeof raw.browserGpu === "boolean") base.browserGpu = raw.browserGpu;
