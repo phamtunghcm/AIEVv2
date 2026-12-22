@@ -166,11 +166,17 @@ const RUNTIME_ROOT = (() => {
   return dir ? path.resolve(repoRoot, dir) : path.join(repoRoot, ".runtime");
 })();
 
+/**
+ * Thư mục dữ liệu (SQLite, tmp-uploads). Mặc định `apps/server/data`; `AIEV_DATA_DIR` chỉ để
+ * TEST trỏ sang thư mục tạm - import db.ts mở thẳng app.sqlite, không đổi được thì test ghi vào DB thật.
+ */
+const DATA_DIR = (process.env.AIEV_DATA_DIR ?? "").trim() || path.join(serverDir, "data");
+
 export const paths = {
   serverDir,
-  dataDir: path.join(serverDir, "data"),
+  dataDir: DATA_DIR,
   /** Thư mục tạm cho multer trước khi move về đích (cùng ổ đĩa để rename được) */
-  uploadTmpDir: path.join(serverDir, "data", "tmp-uploads"),
+  uploadTmpDir: path.join(DATA_DIR, "tmp-uploads"),
   videoProjectsDir: path.join(repoRoot, "video-projects"),
   /** Image projects (tạo ảnh AI - Gemini nền + Remotion hoàn thiện) */
   imageProjectsDir: path.join(repoRoot, "image-projects"),
