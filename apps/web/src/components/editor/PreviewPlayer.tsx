@@ -496,7 +496,7 @@ export function PreviewPlayer({
           <p className="mb-1 font-medium text-[var(--danger)]">
             {tf("editor.player.media-missing", { n: broken.length })}
           </p>
-          <ul className="space-y-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+          <ul className="space-y-0.5 font-mono text-meta text-[var(--text-muted)]">
             {broken.map((f) => (
               <li key={f} className="break-all">
                 • {f}
