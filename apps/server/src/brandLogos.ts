@@ -184,14 +184,16 @@ export function sanitizeSvg(svg: string): string {
  * không cố cứu. Logo thật trên Simple Icons/Commons không bao giờ cần mấy thứ này.
  */
 export function svgLooksDangerous(svg: string): boolean {
-  const decoded = svg
+  const entityDecoded = svg
     .replace(/&#x([0-9a-f]+);?/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16) || 32))
-    .replace(/&#(\d+);?/g, (_m, d: string) => String.fromCodePoint(Number(d) || 32))
-    .replace(/[\u0000- ]+/g, " ");
-  return /<\s*([\w-]+:)?(script|foreignobject|iframe|object|embed|handler|listener)\b|<!entity|\son[a-z]+\s*=|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|@import|url\s*\(\s*["']?\s*(https?:|\/\/)|(href|src)\s*=\s*["']?\s*(https?:|\/\/)|<\s*([\w-]+:)?(set|animate\w*)\b[^>]*attributename\s*=\s*["']?\s*(on|href|xlink:href)/i.test(
-    decoded,
-  );
+    .replace(/&#(\d+);?/g, (_m, d: string) => String.fromCodePoint(Number(d) || 32));
+  // Trình duyệt BỎ HẲN tab/xuống dòng nằm trong URL ("java<TAB>script:" vẫn chạy), nên phải soi
+  // cả bản gom ký tự điều khiển thành dấu cách (bắt thuộc tính/thẻ) lẫn bản xóa hẳn chúng (bắt scheme bị chẻ).
+  const variants = [entityDecoded.replace(/[\u0000- ]+/g, " "), entityDecoded.replace(/[\u0000-\u001f]+/g, "")];
+  return variants.some((decoded) => DANGEROUS_SVG_RE.test(decoded));
 }
+
+const DANGEROUS_SVG_RE = /<\s*([\w-]+:)?(script|foreignobject|iframe|object|embed|handler|listener)\b|<!entity|\son[a-z]+\s*=|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html|@import|url\s*\(\s*["']?\s*(https?:|\/\/)|(href|src)\s*=\s*["']?\s*(https?:|\/\/)|<\s*([\w-]+:)?(set|animate\w*)\b[^>]*attributename\s*=\s*["']?\s*(on|href|xlink:href)/i;
 
 interface Downloaded {
   buf: Buffer;
