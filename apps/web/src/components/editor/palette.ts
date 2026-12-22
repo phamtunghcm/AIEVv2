@@ -7,23 +7,23 @@
 export type PaletteGroup = { id: "fresh" | "pastel" | "neutral" | "deep"; colors: string[] };
 
 export const TEXT_PALETTE: PaletteGroup[] = [
-  { id: "fresh", colors: ["#FF2D55", "#FF5A1F", "#FF9F0A", "#FFD60A", "#A6F000", "#30E86E", "#00E5C7", "#00C2FF", "#2F7BFF", "#7A4DFF", "#E040FB", "#FF4FD8"] },
+  { id: "fresh", colors: ["#FF0033", "#FF3D00", "#FF8A00", "#FFEA00", "#C6FF00", "#00FF66", "#00FFD5", "#00E5FF", "#0A84FF", "#5B2BFF", "#D500F9", "#FF00A8"] },
   { id: "pastel", colors: ["#FFC2D1", "#FFD9A0", "#FFF29A", "#C8F7A5", "#A8F0E4", "#AEE3FF", "#CDBEFF", "#F5E6C8"] },
   { id: "neutral", colors: ["#FFFFFF", "#F1F5F9", "#CBD5E1", "#64748B", "#1F2937", "#0A1020", "#000000"] },
-  { id: "deep", colors: ["#D90429", "#E8590C", "#D99100", "#12B76A", "#0891B2", "#1D4ED8", "#6D28D9", "#BE185D"] },
+  { id: "deep", colors: ["#B00020", "#D84300", "#E69500", "#00A651", "#00838F", "#0039E6", "#5E17EB", "#C2185B"] },
 ];
 
 /** Nền chữ/khung: màu đậm đọc được chữ sáng + màu tươi nổi bật. */
 export const BACKDROP_PALETTE: PaletteGroup[] = [
-  { id: "fresh", colors: ["#FF2D55", "#FF5A1F", "#FF9F0A", "#FFD60A", "#30E86E", "#00C2FF", "#2F7BFF", "#7A4DFF", "#E040FB", "#FF4FD8"] },
-  { id: "deep", colors: ["#4C1D95", "#831843", "#9F1239", "#7C2D12", "#14532D", "#134E4A", "#1E3A8A", "#0E7490"] },
+  { id: "fresh", colors: ["#FF0033", "#FF3D00", "#FF8A00", "#FFEA00", "#00FF66", "#00E5FF", "#0A84FF", "#5B2BFF", "#D500F9", "#FF00A8"] },
+  { id: "deep", colors: ["#3B0A9E", "#8A0F4D", "#B00020", "#8A2A00", "#00662F", "#005F66", "#0026A8", "#00508A"] },
   { id: "neutral", colors: ["#000000", "#0A1020", "#1F2937", "#475569", "#FFFFFF"] },
   { id: "pastel", colors: ["#FFC2D1", "#FFD9A0", "#C8F7A5", "#AEE3FF", "#CDBEFF", "#F5E6C8"] },
 ];
 
 /** Hàng gọn hiển thị sẵn; phần còn lại nằm sau "Thêm màu". */
-export const QUICK_TEXT = ["#FFFFFF", "#000000", "#FFD60A", "#FF9F0A", "#FF5A1F", "#FF2D55", "#FF4FD8", "#E040FB", "#7A4DFF", "#2F7BFF", "#00C2FF", "#00E5C7", "#30E86E", "#A6F000"];
-export const QUICK_BACKDROP = ["#000000", "#0A1020", "#1F2937", "#4C1D95", "#831843", "#14532D", "#1E3A8A", "#FFFFFF", "#FF2D55", "#FF9F0A", "#FFD60A", "#30E86E", "#00C2FF", "#7A4DFF"];
+export const QUICK_TEXT = ["#FFFFFF", "#000000", "#FFEA00", "#FF8A00", "#FF3D00", "#FF0033", "#FF00A8", "#D500F9", "#5B2BFF", "#0A84FF", "#00E5FF", "#00FFD5", "#00FF66", "#C6FF00"];
+export const QUICK_BACKDROP = ["#000000", "#0A1020", "#3B0A9E", "#8A0F4D", "#B00020", "#00662F", "#0026A8", "#FFFFFF", "#FF0033", "#FF8A00", "#FFEA00", "#00FF66", "#00E5FF", "#D500F9"];
 
 export const HEX = /^#[0-9a-fA-F]{6}$/;
 
